@@ -28,7 +28,7 @@ XylarBlox is an independent Roblox launcher designed to provide a modern experie
 Linux users can choose between two open-source projects:
 
 - [MacOBlox](https://github.com/Limbless-cigarbutt99/MacOBlox)
-- Cordial — an alternative open-source runtime integration.
+- [Cordial](https://github.com/luohoa97/cordial) 
 
 Runtime compatibility and available features may vary depending on the project and system configuration.
 
@@ -86,9 +86,8 @@ Before submitting a pull request:
 
 ## Disclaimer
 
-XylarBlox is an independent community project and is not affiliated with, endorsed by, or sponsored by Roblox Corporation or Lunar.
-
-Roblox is a trademark of Roblox Corporation.
+XylarBlox is an independent community project and is not affiliated with, endorsed by, or sponsored by Roblox Corporation 
+Roblox is a trademark of Roblox Corporation!!!!
 
 ## License
 
