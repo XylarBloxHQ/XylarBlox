@@ -1,0 +1,11 @@
+cmake_minimum_required(VERSION 3.21)
+project(xylar_ui LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2)
+add_library(xylar_ui STATIC bridge.cpp resources.qrc)
+target_link_libraries(xylar_ui PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2)
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/qt-paths-$<CONFIG>.txt"
+ CONTENT "$<TARGET_LINKER_FILE:Qt6::QuickControls2>\n$<TARGET_LINKER_FILE:Qt6::Quick>\n$<TARGET_LINKER_FILE:Qt6::Qml>\n$<TARGET_LINKER_FILE:Qt6::Gui>\n$<TARGET_LINKER_FILE:Qt6::Core>\n")

@@ -10,25 +10,22 @@ XylarBlox is an independent Roblox launcher designed to provide a modern experie
 - **Account Manager:** Manage and switch between Roblox accounts.
 - **Game Discovery:** Browse and access Roblox experiences.
 - **FastFlags Manager:** Configure supported Roblox FastFlags.
-- **Performance Engine:** Customize graphics settings, FPS configuration, and performance profiles.
+- **Performance Engine:** Customize graphics settings and performance profiles.
 - **Instance Manager:** Manage supported Roblox instances.
-- **Runtime Selection:** Choose between supported Linux runtime backends.
+- **Automatic Roblox updates:** Roblox is downloaded, verified and kept up to date inside XylarBlox.
 - **Cross-platform:** Designed for Windows, macOS, and Linux.
 
 ## Supported Platforms
 
 | Platform | Roblox Runtime |
 |---|---|
-| Windows | Official Roblox client |
-| macOS | Official Roblox client |
-| Linux | MacOBlox or Cordial |
+| Windows | Official Roblox client, downloaded and updated inside XylarBlox |
+| macOS | Official Roblox client, downloaded and updated inside XylarBlox |
+| Linux | Official macOS Roblox client running in [MacOBlox](https://github.com/narezy/MacOBlox) |
 
-### Linux runtimes
+### Linux runtime
 
-Linux users can choose between two open-source projects:
-
-- [MacOBlox](https://github.com/Limbless-cigarbutt99/MacOBlox)
-- [Cordial](https://github.com/luohoa97/cordial) 
+On Linux, XylarBlox uses [MacOBlox](https://github.com/narezy/MacOBlox) only. It is installed privately inside XylarBlox's data folder; your regular Flatpak installation is not changed.
 
 Runtime compatibility and available features may vary depending on the project and system configuration.
 
@@ -86,7 +83,7 @@ Before submitting a pull request:
 
 ## Disclaimer
 
-XylarBlox is an independent community project and is not affiliated with, endorsed by, or sponsored by Roblox Corporation 
+XylarBlox is an independent community project and is not affiliated with, endorsed by, or sponsored by Roblox Corporation
 Roblox is a trademark of Roblox Corporation!!!!
 
 ## License

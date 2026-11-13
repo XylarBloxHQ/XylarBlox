@@ -1,0 +1,14 @@
+{
+  "os": "Linux",
+  "architecture": "x86_64",
+  "binaryBytes": 2181664,
+  "residentKiB": 87864,
+  "cpuPercentOfOneCore": 0.0,
+  "sampleSeconds": 5.0,
+  "settleSeconds": 2,
+  "renderer": "Qt offscreen / software",
+  "conditions": "Release build; first-run window visible; no network request, runtime or game running",
+  "limits": "Single local launcher sample. Does not measure GPU desktop behavior, peak memory, startup latency or Roblox FPS.",
+  "qtFirstFrameMs": 157,
+  "startupScope": "Qt initialization to first frame; excludes dynamic linking and Rust initialization; software renderer"
+}

@@ -1,0 +1,9 @@
+/target/
+/dist/
+*.user
+*.log
+__pycache__/
+
+.env
+.env.*
+!.env.example
