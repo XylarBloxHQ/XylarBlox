@@ -9,7 +9,6 @@ use std::rc::Rc;
 use crate::APP_ID;
 
 pub fn run() -> glib::ExitCode {
-    backend::migrate_legacy_directories();
     if let Some(exit_code) = command_line::run_report_if_requested() {
         return exit_code;
     }

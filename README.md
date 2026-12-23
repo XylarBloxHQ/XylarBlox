@@ -7,7 +7,7 @@
 </h1>
 
  <p align="center">
-    <a href="https://discord.gg/W8jXfngc8z">
+    <a href="https://discord.gg/CQ6Et3Kws7">
       <img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Discord" width="140">
    </a>
  </p>
@@ -18,28 +18,17 @@
 
 ## Install
 
-<a href='https://flathub.org/apps/org.xylarblox.XylarBlox'>
-  <img width='180' alt='Get it on Flathub' src='https://flathub.org/api/badge?locale=en'/>
+**For the moment, XylarBlox is only available for Ubuntu** (26.04, x86-64).
+
+<a href="https://github.com/Raye-Linux/store">
+  <img src="assets/raye-store-badge.png" alt="Get it on Raye Store" width="220">
 </a>
 
-or via the installation script:
-
-```
-curl -fsSL https://xylarbloxhq.org/install.sh | bash
-```
-
-This installs the newest XylarBlox as an AppImage in `~/.local/bin` and adds it to the app menu. Run it again to update.
-Options go after `bash -s --`, for example `curl -fsSL https://xylarbloxhq.org/install.sh | bash -s -- --flatpak`:
-
-- `--flatpak`: install the Flatpak bundle instead
-- `--native`: build XylarBlox on this computer instead
-- `--tarball`: same as native, but with pre-compiled binaries
-- `--version TAG`: install a specific release, such as `v0.50.0-alpha.3`
-- `--uninstall`: remove XylarBlox but keep its data and your Roblox sign-in; add `--purge` to delete those too
-
-The installer checks every download against the release's `SHA256SUMS` before installing it.
+You can also download the `.deb` package from [Releases](https://github.com/XylarBloxHQ/XylarBlox/releases/latest) and open it to install it.
 
 ## Build instructions
+
+These are for developers. Only the Ubuntu package is released for the moment.
 
 **Prerequisites:**
 
@@ -113,7 +102,7 @@ Flake input:
 
 ## Rosemary builds
 
-XylarBlox downloads its own build of Rosemary from [rosemary-xbhq](https://github.com/XylarBloxHQ/rosemary-xbhq/releases), for x86-64 and aarch64. Until that repository has a release XylarBlox can use, it falls back to the builds published under the project's old name.
+XylarBlox downloads its own build of Rosemary from [rosemary-xbhq](https://github.com/XylarBloxHQ/rosemary-xbhq/releases), for x86-64 and aarch64.
 
 A release is picked up when:
 

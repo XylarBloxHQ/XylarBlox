@@ -17,25 +17,13 @@
   </description>
   <launchable type="desktop-id">org.xylarblox.XylarBlox.desktop</launchable>
   <screenshots>
-    <screenshot>
-      <image>https://raw.githubusercontent.com/XylarBloxHQ/XylarBlox/main/assets/screenshots/home-menu.png</image>
-      <caption>The launcher</caption>
-    </screenshot>
     <screenshot type="default">
       <image>https://raw.githubusercontent.com/XylarBloxHQ/XylarBlox/main/assets/screenshots/roblox-home.png</image>
       <caption>Roblox running through XylarBlox</caption>
     </screenshot>
-    <screenshot type="default">
+    <screenshot>
       <image>https://raw.githubusercontent.com/XylarBloxHQ/XylarBlox/main/assets/screenshots/roblox-nullscapes.png</image>
       <caption>The "Nullscape" experience in Roblox</caption>
-    </screenshot>
-    <screenshot>
-      <image>https://raw.githubusercontent.com/XylarBloxHQ/XylarBlox/main/assets/screenshots/servers-menu.png</image>
-      <caption>Joining by link and rejoining past servers</caption>
-    </screenshot>
-    <screenshot>
-      <image>https://raw.githubusercontent.com/XylarBloxHQ/XylarBlox/main/assets/screenshots/settings-menu.png</image>
-      <caption>Settings</caption>
     </screenshot>
   </screenshots>
   <url type="homepage">https://xylarbloxhq.org</url>
