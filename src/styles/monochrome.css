@@ -466,7 +466,7 @@ dialog.alert sheet, dialog sheet, window.dialog, window.messagedialog, .dialog-c
 dialog.alert .heading, .alert .title-2, .title-2 { font-size: 15px; font-weight: 600; color: #ffffff; }
 dialog.alert .body { font-size: 13px; color: #9a9a9a; }
 dialog.alert .response-area { border-top: 1px solid #1e1e1e; padding: 10px; border-spacing: 6px; }
-dialog.alert .response-area > button { border: 1px solid rgba(0, 0, 0, 0.16); margin: 0; }
+dialog.alert .response-area > button { border: 1px solid rgba(0, 0, 0, 0.16); margin: 0; background-color: #ffffff; color: #161616; }
 dialog.alert .response-area > button.suggested { background-color: #ffffff; border-color: #161616; font-weight: 600; }
 dialog.alert .response-area > button.destructive { background-color: #ffffff; border-color: #161616; }
 dimming { background-color: rgba(0, 0, 0, 0.7); }
