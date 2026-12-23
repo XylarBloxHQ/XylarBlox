@@ -9,3 +9,5 @@ AppDir
 /build/appimage/tools
 /build/tarball/staging
 /build/tarball/*.tar.gz
+/build/deb/staging
+/build/deb/*.deb

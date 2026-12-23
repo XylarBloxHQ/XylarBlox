@@ -76,6 +76,14 @@ cd build/flatpak && flatpak-builder --force-clean --user --install-deps-from=fla
 
 The AppImage is written to `build/appimage/XylarBlox-x86_64.AppImage`.
 
+**Build a Debian package (on Ubuntu 26.04):**
+
+```
+./build/deb/build.sh
+```
+
+The package is written to `build/deb/XylarBlox-v<version>-amd64.deb`. It needs `libgtk-4-dev`, `libadwaita-1-dev`, `libwebkitgtk-6.0-dev`, `libsoup-3.0-dev`, `clang`, `lld` and `dpkg-dev`.
+
 **Nix:**
 
 Try it without installing:

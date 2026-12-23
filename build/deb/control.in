@@ -1,0 +1,16 @@
+Package: xylarblox
+Version: @VERSION@
+Architecture: amd64
+Maintainer: Mrmariix <248965667+mrmariixx@users.noreply.github.com>
+Installed-Size: @SIZE@
+Depends: @LIBRARIES@, desktop-file-utils, shared-mime-info, hicolor-icon-theme, xdg-utils
+Recommends: xdg-desktop-portal, mesa-vulkan-drivers | nvidia-driver
+Section: utils
+Priority: optional
+Homepage: https://github.com/XylarBloxHQ/XylarBlox
+Description: run Roblox Player and Studio on Linux
+ XylarBlox installs the macOS Roblox Player and Roblox Studio and runs them
+ through Rosemary, keeps both up to date and opens Roblox links from your
+ browser.
+ .
+ Not affiliated with Roblox Corporation.
