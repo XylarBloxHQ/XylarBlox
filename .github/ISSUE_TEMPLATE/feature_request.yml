@@ -1,0 +1,11 @@
+name: Feature request
+description: Suggest something new for XylarBlox
+type: Feature
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What would you like XylarBlox to do, and why would it help you?
+    validations:
+      required: true

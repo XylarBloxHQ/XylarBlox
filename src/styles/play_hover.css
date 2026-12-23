@@ -1,0 +1,20 @@
+.client-surface button.play-launch.pill:not(.flat):not(.link):not(.tab) {
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.client-surface button.play-launch.pill label,
+.client-surface button.play-launch.pill image {
+  transition: color 160ms ease;
+}
+.client-surface button.play-launch.pill:not(.flat):not(.link):not(.tab):not(:disabled):not(.destructive-action):hover,
+.client-surface button.play-launch.pill:not(.flat):not(.link):not(.tab):not(:disabled):not(.destructive-action):focus-visible {
+  background-color: #000000;
+  background-image: none;
+  border-color: #000000;
+  color: #ffffff;
+  box-shadow: 0 4px 12px alpha(black, 0.18);
+}
+.client-surface button.play-launch.pill:not(.flat):not(.link):not(.tab):not(:disabled):not(.destructive-action):hover *,
+.client-surface button.play-launch.pill:not(.flat):not(.link):not(.tab):not(:disabled):not(.destructive-action):focus-visible * {
+  color: #ffffff;
+  opacity: 1;
+}

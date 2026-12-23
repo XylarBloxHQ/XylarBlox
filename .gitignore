@@ -1,9 +1,11 @@
-/target/
-/dist/
-*.user
-*.log
-__pycache__/
+/target
+.flatpak-builder
+build-dir
+repo
+result
 
-.env
-.env.*
-!.env.example
+AppDir
+*.AppImage
+/build/appimage/tools
+/build/tarball/staging
+/build/tarball/*.tar.gz

@@ -1,0 +1,36 @@
+@define-color accent_bg_color #16171d;
+@define-color accent_fg_color #f1f1f5;
+@define-color accent_color #e1e2e8;
+:root {
+  --accent-bg-color: #16171d;
+  --accent-fg-color: #f1f1f5;
+  --accent-color: #e1e2e8;
+}
+window.background, toolbarview, stack, scrolledwindow, viewport {
+  background-color: transparent;
+  background-image: none;
+}
+headerbar { background: #202734; border-bottom: 1px solid alpha(white, 0.12); }
+.client-surface { padding: 0; border: none; background: none; box-shadow: none; }
+button:not(.flat):not(.link):not(.tab) {
+  border-radius: 12px;
+  background-color: #111217;
+  background-image: none;
+  border: 1px solid #30313b;
+  color: #f2f2f5;
+  box-shadow: 0 2px 6px alpha(black, 0.18);
+}
+button:not(.flat):not(.link):not(.tab):hover { background-color: #23252e; }
+button:not(.flat):not(.link):not(.tab):active { background-color: #08090d; }
+viewswitcher button { background: transparent; border: none; color: #a7aab2; box-shadow: none; }
+viewswitcher button:checked { background-color: #373f4c; color: #f5f5f7; border-radius: 6px; }
+.noctalia .settings-page .boxed-list,
+.noctalia .servers-page .boxed-list,
+.noctalia .settings-page row,
+.noctalia .servers-page row { background-color: #171a23; color: #f0f1f5; }
+.noctalia .settings-page button,
+.noctalia .servers-page button { opacity: 1; }
+.noctalia .settings-page button:disabled,
+.noctalia .servers-page button:disabled,
+.noctalia .settings-page row:disabled,
+.noctalia .servers-page row:disabled { opacity: 0.8; }

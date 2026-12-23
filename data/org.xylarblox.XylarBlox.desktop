@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=XylarBlox
+Comment=Run Roblox on Linux
+Exec=xylarblox
+Icon=org.xylarblox.XylarBlox
+Keywords=roblox;game;gaming;social;experience;launcher;
+Categories=GNOME;GTK;Game;
+Terminal=false
+StartupNotify=true

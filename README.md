@@ -1,91 +1,131 @@
-# XylarBlox
+<p align="center">
+  <img src="data/icons/hicolor/256x256/apps/org.xylarblox.XylarBlox.png" alt="XylarBlox logo" width="160">
+</p>
 
-**A high-performance, cross-platform Roblox launcher built with Rust.**
+<h1 align="center">
+ XylarBlox, by XylarBloxHQ.
+</h1>
 
-XylarBlox is an independent Roblox launcher designed to provide a modern experience, comprehensive customization, and performance-focused features across Windows, macOS, and Linux.
+ <p align="center">
+    <a href="https://discord.gg/W8jXfngc8z">
+      <img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Discord" width="140">
+   </a>
+ </p>
 
-## Features
+<p align="center">
+  A bootstrapper for the macOS Roblox Player & Studio client, running on Linux through <a href="https://github.com/microlift/rosemary">Rosemary</a>.
+</p>
 
-- **Rust-powered:** Built with Rust for efficient resource management and low overhead.
-- **Account Manager:** Manage and switch between Roblox accounts.
-- **Game Discovery:** Browse and access Roblox experiences.
-- **FastFlags Manager:** Configure supported Roblox FastFlags.
-- **Performance Engine:** Customize graphics settings and performance profiles.
-- **Instance Manager:** Manage supported Roblox instances.
-- **Automatic Roblox updates:** Roblox is downloaded, verified and kept up to date inside XylarBlox.
-- **Cross-platform:** Designed for Windows, macOS, and Linux.
+## Install
 
-## Supported Platforms
+<a href='https://flathub.org/apps/org.xylarblox.XylarBlox'>
+  <img width='180' alt='Get it on Flathub' src='https://flathub.org/api/badge?locale=en'/>
+</a>
 
-| Platform | Roblox Runtime |
-|---|---|
-| Windows | Official Roblox client, downloaded and updated inside XylarBlox |
-| macOS | Official Roblox client, downloaded and updated inside XylarBlox |
-| Linux | Official macOS Roblox client running in [MacOBlox](https://github.com/narezy/MacOBlox) |
+or via the installation script:
 
-### Linux runtime
+```
+curl -fsSL https://xylarbloxhq.org/install.sh | bash
+```
 
-On Linux, XylarBlox uses [MacOBlox](https://github.com/narezy/MacOBlox) only. It is installed privately inside XylarBlox's data folder; your regular Flatpak installation is not changed.
+This installs the newest XylarBlox as an AppImage in `~/.local/bin` and adds it to the app menu. Run it again to update.
+Options go after `bash -s --`, for example `curl -fsSL https://xylarbloxhq.org/install.sh | bash -s -- --flatpak`:
 
-Runtime compatibility and available features may vary depending on the project and system configuration.
+- `--flatpak`: install the Flatpak bundle instead
+- `--native`: build XylarBlox on this computer instead
+- `--tarball`: same as native, but with pre-compiled binaries
+- `--version TAG`: install a specific release, such as `v0.50.0-alpha.3`
+- `--uninstall`: remove XylarBlox but keep its data and your Roblox sign-in; add `--purge` to delete those too
 
-## Technology
+The installer checks every download against the release's `SHA256SUMS` before installing it.
 
-XylarBlox uses Rust as its primary programming language.
+## Build instructions
 
-The architecture is designed around modular components, including:
+**Prerequisites:**
 
-- Core application logic
-- Platform integrations
-- Roblox management
-- Runtime adapters
-- Account management
-- Performance configuration
-- FastFlags management
-- Diagnostics and updates
+- Git
+- Rust 1.88+
+- GTK4, `gtk4-layer-shell` and libadwaita
+- clang for VR support (optional; without it XylarBlox builds without VR)
+- flatpak-builder for building Flatpaks
+- curl for building AppImages
 
-## Performance
+**Fetch source:**
 
-XylarBlox aims to reduce launcher overhead and provide configurable Roblox performance settings.
+```
+git clone https://github.com/XylarBloxHQ/XylarBlox && cd xylarblox
+```
 
-Its performance engine focuses on supported configuration options, graphics settings, and process management.
+**Build directly from source:**
 
-Actual in-game FPS depends on hardware, drivers, Roblox updates, and runtime compatibility. Performance improvements are not guaranteed and should be benchmarked under equivalent conditions.
+```
+cargo build
+```
 
-## Project Status
+**Build Flatpak:**
 
-**Currently in development.**
+```
+cd build/flatpak && flatpak-builder --force-clean --user --install-deps-from=flathub --repo=repo --install build-dir org.xylarblox.XylarBlox.yml
+```
 
-Features, platform compatibility, and runtime integrations may change during development.
+**Build AppImage:**
 
-Not every planned feature is necessarily implemented yet.
+```
+./build/appimage/build.sh
+```
 
-## Security
+The AppImage is written to `build/appimage/XylarBlox-x86_64.AppImage`.
 
-XylarBlox is designed to use supported authentication and configuration mechanisms.
+**Nix:**
 
-- No plaintext password storage.
-- Configuration validation.
-- Backup and rollback support.
-- No modification of Roblox binaries.
-- No security or anti-cheat bypasses.
+Try it without installing:
 
-## Contributing
+```sh
+nix run github:XylarBloxHQ/XylarBlox
+```
 
-Contributions, bug reports, and suggestions are welcome.
+Flake input:
 
-Before submitting a pull request:
+```Nix
+{
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    xylarblox.url = "github:XylarBloxHQ/XylarBlox";
+  };
+}
+```
 
-1. Check existing issues.
-2. Keep changes focused and modular.
-3. Test your changes.
-4. Include relevant information in your pull request.
+```Nix
+{
+  environment.systemPackages = with pkgs; [
+    inputs.xylarblox.packages.${pkgs.stdenv.hostPlatform.system}.xylarblox
+  ];
+}
+```
 
-## Disclaimer
+## Rosemary builds
 
-XylarBlox is an independent community project and is not affiliated with, endorsed by, or sponsored by Roblox Corporation
-Roblox is a trademark of Roblox Corporation!!!!
+XylarBlox downloads its own build of Rosemary from [rosemary-xbhq](https://github.com/XylarBloxHQ/rosemary-xbhq/releases), for x86-64 and aarch64. Until that repository has a release XylarBlox can use, it falls back to the builds published under the project's old name.
+
+A release is picked up when:
+
+- it's public, and neither a draft nor a prerelease
+- its tag looks like `v0.6.2-xbhq.1`
+- it has `SHA256SUMS` and `rosemary-steam-tool-<version>-<architecture>.tar.zst` (or `.tar.gz`)
+
+## Relevant directories
+
+- `~/.local/share/xylarblox`: Where XylarBlox stores its data
+- `~/.local/share/xylarblox/prefix`: The Rosemary prefix Roblox runs in
+- `~/.local/share/xylarblox/rosemary/<version>`: Installed Rosemary versions
+- `~/.local/share/xylarblox/roblox`: The Roblox Player installation
+- `~/.local/share/xylarblox/logs`: XylarBlox and Roblox logs
+- `~/.local/share/xylarblox/modifications`: Your own files that XylarBlox overlays onto the Roblox client (see the Mods settings)
+- `~/.local/share/xylarblox/mods-backup`: The original Roblox files that mods replaced, so they can be put back
+- `~/.cache/xylarblox/downloads`: Downloaded files, such as Rosemary and Roblox packages
+- `~/.cache/xylarblox/vr`: The VR library Rosemary loads into Roblox
+- `~/.local/share/butter/runners` and `~/.var/app/io.github.microlift.butter/data/butter/runners`: Butter runner directories that XylarBlox also detects runners from
 
 ## License
 
-The project's license will be specified in the repository's `LICENSE` file.
+GPL-3.0-only.

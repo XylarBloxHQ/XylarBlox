@@ -1,0 +1,62 @@
+use super::bound_rows::{number_row, switch_row};
+use crate::state::AppState;
+use adw::prelude::*;
+
+pub fn session_group(state: &AppState) -> adw::PreferencesGroup {
+    let hide_row = switch_row(
+        state,
+        "hide-launcher-while-playing",
+        "Hide XylarBlox while playing",
+    );
+    hide_row.set_subtitle("Closes the window once Roblox opens. XylarBlox quits with the game");
+
+    let reopen_row = switch_row(
+        state,
+        "open-after-exit",
+        "Open XylarBlox after Roblox exits",
+    );
+    let playtime_row = switch_row(state, "show-playtime", "Show playtime");
+    playtime_row.set_subtitle("Show your total Roblox playtime on the home page");
+
+    let location_row = switch_row(state, "notify-server-location", "Notify of server location");
+    location_row.set_subtitle(
+        "Looks up where your server is through ipinfo.io and shows a notification. \
+         ipinfo.io is sent the server's address and sees your own",
+    );
+
+    let group = adw::PreferencesGroup::builder()
+        .title("While playing")
+        .build();
+    group.add(&hide_row);
+    group.add(&reopen_row);
+    group.add(&playtime_row);
+    group.add(&location_row);
+    group.add(&cpu_core_limit_row(state));
+    group.add(&video_memory_row(state));
+    group
+}
+
+fn cpu_core_limit_row(state: &AppState) -> adw::SpinRow {
+    let cores = std::thread::available_parallelism().map_or(1, |cores| cores.get() as u32);
+    let row = number_row(state, "cpu-core-limit", "Limit CPU cores", 0..=cores, 1);
+    row.set_subtitle("Experimental. 0 lets Roblox use every core");
+    row
+}
+
+const MAX_VIDEO_MEMORY_MB: u32 = 65536;
+const VIDEO_MEMORY_STEP_MB: u32 = 256;
+
+fn video_memory_row(state: &AppState) -> adw::SpinRow {
+    let row = number_row(
+        state,
+        "video-memory-mb",
+        "Video memory (MB)",
+        0..=MAX_VIDEO_MEMORY_MB,
+        VIDEO_MEMORY_STEP_MB,
+    );
+    row.set_subtitle(
+        "Tells Roblox how much video memory you have. 0 detects it. \
+         Raise it if textures look blurry on an integrated GPU",
+    );
+    row
+}

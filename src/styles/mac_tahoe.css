@@ -1,0 +1,238 @@
+@define-color window_bg_color #d4d6db;
+@define-color window_fg_color #000000;
+@define-color view_bg_color #e2e4e8;
+@define-color view_fg_color #000000;
+@define-color headerbar_bg_color transparent;
+@define-color headerbar_fg_color #000000;
+@define-color card_bg_color alpha(white, 0.14);
+@define-color card_fg_color #000000;
+@define-color popover_bg_color #e7e9ed;
+@define-color popover_fg_color #000000;
+@define-color accent_bg_color #0a7aff;
+@define-color accent_fg_color white;
+@define-color accent_color #0063d6;
+@define-color dialog_bg_color #f4f5f8;
+@define-color dialog_fg_color #000000;
+@define-color insensitive_fg_color #000000;
+@define-color error_color #c4001d;
+@define-color warning_color #8a5200;
+@define-color success_color #12702b;
+:root {
+  --dialog-bg-color: #f4f5f8; --dialog-fg-color: #000000;
+  --error-color: #c4001d; --warning-color: #8a5200; --success-color: #12702b;
+  --dim-opacity: 100%; --disabled-opacity: 100%;
+  --window-bg-color: #d4d6db; --window-fg-color: #000000;
+  --view-bg-color: #e2e4e8; --view-fg-color: #000000;
+  --headerbar-bg-color: transparent; --headerbar-fg-color: #000000;
+  --card-bg-color: alpha(white, 0.14); --card-fg-color: #000000;
+  --popover-bg-color: #e7e9ed; --popover-fg-color: #000000;
+  --accent-bg-color: #0a7aff; --accent-fg-color: white; --accent-color: #0063d6;
+}
+
+window, popover, tooltip { font-family: "SF Pro Text", "Inter", "Adwaita Sans", sans-serif; font-size: 14px; color: #000000; }
+window.background, toolbarview, stack, scrolledwindow, viewport { background: transparent; }
+label, text, row .title, row .subtitle, .dim-label, .dimmed, .heading,
+preferencesgroup > box > box.header label.title,
+preferencesgroup > box > box.header label.heading,
+preferencesgroup > box > box.header label.description,
+preferencesgroup > box > box.header > box.labels > label.body,
+preferencespage > scrolledwindow > viewport > clamp > box > label.description { color: #000000; opacity: 1; }
+label.error, .error label, row.error .title { color: #c4001d; }
+label.warning, image.warning { color: #8a5200; }
+label.success, image.success { color: #12702b; }
+selection { background-color: alpha(#0a7aff, 0.28); color: #000000; }
+
+headerbar { min-height: 52px; padding: 0 6px; background: transparent; border-bottom: 1px solid alpha(black, 0.06); }
+headerbar viewswitcher, inline-view-switcher toggle-group {
+  padding: 4px;
+  border-radius: 999px;
+  background: alpha(white, 0.2);
+  border: 1px solid alpha(#464a54, 0.16);
+  box-shadow: inset 0 1px 1px white, inset 0 -1px 2px alpha(white, 0.7), 0 1px 2px alpha(#14161e, 0.08), 0 8px 22px alpha(#14161e, 0.12);
+}
+headerbar viewswitcher button { min-width: 128px; min-height: 32px; border-radius: 999px; }
+inline-view-switcher toggle {
+  min-width: 60px; min-height: 26px; padding: 3px 12px;
+  border: none; border-radius: 999px; background: transparent; color: #000000; box-shadow: none;
+  transition: background-color 160ms ease, box-shadow 160ms ease;
+}
+inline-view-switcher toggle label { font-size: 13px; }
+inline-view-switcher separator { background: transparent; }
+inline-view-switcher toggle:hover:not(:checked) { background: alpha(white, 0.35); }
+inline-view-switcher toggle:checked {
+  background: alpha(white, 0.72);
+  box-shadow: inset 0 1px 1px white, 0 1px 2px alpha(#14161e, 0.14), 0 3px 10px alpha(#14161e, 0.12);
+}
+
+.client-surface { padding: 0; margin-bottom: 60px; border: none; background: none; box-shadow: none; }
+.client-surface .title-1 { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; margin-top: 4px; }
+.client-surface .app-icon { filter: drop-shadow(0 10px 18px alpha(#14161e, 0.24)); }
+.client-surface button.flat {
+  padding: 9px 14px; border: none; border-radius: 999px;
+  background: transparent; color: #000000; font-size: 13px; font-weight: 600; box-shadow: none;
+}
+.client-surface button.flat:hover { background: alpha(white, 0.5); color: #000000; }
+
+.mac-tahoe button:not(.flat):not(.link):not(.tab):not(.traffic-light),
+dialog button:not(.flat):not(.link):not(.tab):not(.traffic-light) {
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid alpha(#353944, 0.2);
+  background-color: #ffffff;
+  background-image: none;
+  color: #000000;
+  box-shadow: 0 1px 2px alpha(#14161e, 0.1);
+}
+.mac-tahoe button:not(.flat):not(.link):not(.tab):not(.traffic-light):hover,
+dialog button:not(.flat):not(.link):not(.tab):not(.traffic-light):hover { background-color: #f0f2f6; }
+.mac-tahoe button:not(.flat):not(.link):not(.tab):not(.traffic-light):active,
+dialog button:not(.flat):not(.link):not(.tab):not(.traffic-light):active { background-color: #dfe3ea; }
+.mac-tahoe button:not(.flat):not(.link):not(.tab):not(.traffic-light):disabled,
+dialog button:not(.flat):not(.link):not(.tab):not(.traffic-light):disabled { background-color: #e6e8ed; border-color: transparent; box-shadow: none; }
+.mac-tahoe .app-header viewswitcher button { padding: 4px 10px; border: none; background-color: transparent; color: #000000; box-shadow: none; }
+.mac-tahoe .app-header viewswitcher button:hover { background-color: alpha(white, 0.35); }
+.mac-tahoe .app-header viewswitcher button:checked {
+  background-color: alpha(white, 0.78);
+  box-shadow: inset 0 1px 1px white, 0 1px 2px alpha(#14161e, 0.14), 0 3px 10px alpha(#14161e, 0.12);
+}
+.mac-tahoe .client-surface button.pill:not(.flat):not(.link):not(.tab):not(.traffic-light) {
+  min-height: 28px; margin-top: 4px; padding: 8px 22px;
+  background-color: alpha(white, 0.86);
+  font-weight: 600;
+  box-shadow: inset 0 1px 1px white, 0 1px 2px alpha(#14161e, 0.12), 0 8px 22px alpha(#14161e, 0.16);
+}
+dialog button.suggested:not(.flat):not(.link):not(.tab):not(.traffic-light) { background-color: #0063d6; border-color: transparent; }
+dialog button.suggested:not(.flat):not(.link):not(.tab):not(.traffic-light) label { color: #ffffff; }
+dialog button.destructive label,
+.mac-tahoe button.destructive-action label { color: #c4001d; }
+button:focus-visible, toggle:focus-visible, row:focus-visible, switch:focus-visible {
+  outline: 3px solid alpha(#0a7aff, 0.55); outline-offset: 1px;
+}
+
+.settings-sidebar { padding: 8px; background-color: alpha(#f4f5f8, 0.82); color: #000000; }
+.settings-sidebar row { margin: 1px 0; border-radius: 10px; background-color: transparent; }
+.settings-sidebar row:hover { background-color: alpha(black, 0.05); }
+.settings-sidebar row:selected { background-color: #0063d6; }
+.settings-sidebar row:selected label, .settings-sidebar row:selected image { color: #ffffff; }
+.settings-page separator.vertical { background-color: alpha(black, 0.1); }
+
+preferencesgroup > box > box.header { margin: 0 4px 8px; }
+preferencesgroup > box > box.header label.title,
+preferencesgroup > box > box.header label.heading { font-size: 14px; font-weight: 700; letter-spacing: 0; }
+list.boxed-list, .card {
+  border: 1px solid alpha(#353944, 0.14);
+  border-radius: 16px;
+  background-color: alpha(#fbfcfe, 0.96);
+  color: #000000;
+  box-shadow: 0 1px 2px alpha(#14161e, 0.05), 0 6px 18px alpha(#14161e, 0.07);
+}
+list.boxed-list > row {
+  border-bottom: 1px solid alpha(#353944, 0.12);
+  border-radius: 0;
+  background-color: transparent;
+  color: #000000;
+}
+list.boxed-list > row:first-child { border-top-left-radius: 15px; border-top-right-radius: 15px; }
+list.boxed-list > row:last-child { border-bottom: none; border-bottom-left-radius: 15px; border-bottom-right-radius: 15px; }
+list.boxed-list > row.activatable:hover { background-color: alpha(black, 0.04); }
+list.boxed-list > row.activatable:active { background-color: alpha(black, 0.08); }
+list.boxed-list > row:disabled { background-color: alpha(#d9dce3, 0.45); }
+row > box.header { min-height: 46px; }
+
+switch {
+  min-width: 40px; min-height: 22px; padding: 2px;
+  border: none; border-radius: 999px;
+  background-color: #a9aeb9;
+}
+switch:hover { background-color: #9da3af; }
+switch > slider {
+  min-width: 24px; min-height: 18px;
+  border-radius: 999px;
+  background-color: #ffffff;
+  box-shadow: 0 1px 3px alpha(black, 0.28);
+}
+switch:checked { background-color: #0a7aff; }
+switch:checked:hover { background-color: #006be8; }
+switch:checked > slider { background-color: #ffffff; }
+switch:disabled { opacity: 0.5; }
+
+entry, spinbutton, searchbar entry, text.search {
+  border: 1px solid alpha(#353944, 0.24);
+  border-radius: 9px;
+  background-color: #ffffff;
+  color: #000000;
+  caret-color: #0a7aff;
+}
+entry:focus-within, spinbutton:focus-within { border-color: #0a7aff; box-shadow: 0 0 0 3px alpha(#0a7aff, 0.25); }
+entry > text > placeholder { color: #555a65; }
+row.entry text { border: none; background: none; box-shadow: none; }
+row.combo dropdown > button { color: #000000; }
+.mac-tahoe row.spin spinbutton > button:not(.flat):not(.link):not(.tab):not(.traffic-light) {
+  min-width: 24px; min-height: 24px; margin-left: 5px; padding: 0;
+}
+.mac-tahoe row button.flat { border-radius: 999px; color: #000000; }
+.mac-tahoe row button.flat:hover { background-color: alpha(black, 0.07); color: #000000; }
+checkbutton > check { border-radius: 5px; border-color: #7b818d; background-color: #ffffff; }
+checkbutton > radio { border-radius: 999px; border-color: #7b818d; background-color: #ffffff; }
+checkbutton > check:checked, checkbutton > radio:checked { border-color: #0a7aff; background-color: #0a7aff; color: #ffffff; }
+scale > trough { min-height: 5px; border-radius: 999px; background-color: #c3c8d1; }
+scale > trough > highlight { min-height: 5px; border-radius: 999px; background-color: #0a7aff; }
+scale > trough > slider {
+  min-width: 24px; min-height: 16px; margin: -6px;
+  border-radius: 999px; background-color: #ffffff;
+  box-shadow: 0 0 0 1px alpha(black, 0.06), 0 1px 4px alpha(black, 0.28);
+}
+progressbar > trough { min-height: 5px; border-radius: 999px; background-color: alpha(black, 0.14); }
+progressbar > trough > progress { min-height: 5px; border-radius: 999px; background-color: #0a7aff; }
+progressbar > text { color: #000000; }
+scrollbar > range > trough > slider { min-width: 6px; min-height: 6px; border-radius: 999px; background-color: alpha(black, 0.3); }
+scrollbar > range > trough > slider:hover { background-color: alpha(black, 0.5); }
+separator { background-color: alpha(black, 0.1); }
+
+popover, popover.background { border: none; background: transparent; box-shadow: none; }
+popover > contents, popover.menu > contents, popover.background > contents {
+  padding: 6px;
+  border: 1px solid alpha(#353944, 0.2);
+  border-radius: 14px;
+  background-color: #f7f8fb;
+  color: #000000;
+  box-shadow: 0 2px 6px alpha(black, 0.08), 0 12px 32px alpha(black, 0.18);
+}
+popover > arrow { border-color: alpha(#353944, 0.2); background-color: #f7f8fb; }
+popover modelbutton, popover listview > row, popover list > row {
+  padding: 6px 10px; border-radius: 9px; background-color: transparent; color: #000000;
+}
+popover modelbutton:hover, popover modelbutton:focus,
+popover listview > row:hover, popover list > row:hover { background-color: #0063d6; color: #ffffff; }
+popover modelbutton:hover label, popover modelbutton:focus label,
+popover listview > row:hover label, popover list > row:hover label,
+popover listview > row:hover image, popover list > row:hover image { color: #ffffff; }
+popover listview > row:selected:not(:hover), popover list > row:selected:not(:hover) { background-color: alpha(black, 0.06); }
+tooltip, tooltip.background {
+  border: 1px solid alpha(#353944, 0.2); border-radius: 8px;
+  background-color: #f7f8fb; color: #000000;
+}
+
+dialog.alert sheet, dialog sheet, window.dialog, window.messagedialog, .dialog-contents {
+  border: 1px solid alpha(#353944, 0.2);
+  border-radius: 24px;
+  background-color: #f4f5f8;
+  color: #000000;
+  box-shadow: 0 20px 60px alpha(black, 0.28);
+}
+dialog.alert .heading, .alert .title-2, .title-2, dialog.alert .body { color: #000000; }
+dialog.alert .response-area { border-top: none; padding: 14px; border-spacing: 8px; }
+dimming { background-color: alpha(#14161e, 0.32); }
+dialog headerbar .title, dialog headerbar windowtitle .title {
+  font-family: inherit; font-size: 14px; font-weight: 700; letter-spacing: 0; color: #000000;
+}
+.log-tools { border-bottom: 1px solid alpha(black, 0.1); }
+textview, textview > text { color: #000000; }
+toast {
+  border: 1px solid alpha(#353944, 0.2); border-radius: 999px;
+  background-color: #f7f8fb; color: #000000;
+  box-shadow: 0 10px 30px alpha(black, 0.2);
+}
+banner > revealer > widget { border-bottom: 1px solid alpha(black, 0.1); background-color: #f7f8fb; color: #000000; }
+avatar { border: 1px solid alpha(black, 0.1); border-radius: 999px; background-color: #dfe3ea; color: #000000; }
+avatar > image, avatar > label { border-radius: 999px; }

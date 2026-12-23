@@ -1,0 +1,24 @@
+.window-traffic button.traffic-light:not(.flat):not(.link):not(.tab) {
+  min-width: 10px;
+  min-height: 10px;
+  padding: 0;
+  margin: 0;
+  border-radius: 999px;
+  border: 1px solid alpha(black, 0.15);
+  background-image: none;
+  box-shadow: inset 0 1px alpha(white, 0.15);
+  color: transparent;
+  opacity: 1;
+}
+.window-traffic button.traffic-close:not(.flat):not(.link):not(.tab) { background-color: #ff5f57; }
+.window-traffic button.traffic-minimize:not(.flat):not(.link):not(.tab) { background-color: #febc2e; }
+.window-traffic button.traffic-maximize:not(.flat):not(.link):not(.tab) { background-color: #28c840; }
+.window-traffic:hover button.traffic-light:not(.flat):not(.link):not(.tab),
+.window-traffic button.traffic-light:not(.flat):not(.link):not(.tab):focus-visible {
+  color: alpha(black, 0.65);
+}
+.window-traffic button.traffic-light:not(.flat):not(.link):not(.tab):active { box-shadow: inset 0 0 3px alpha(black, 0.4); }
+.window-traffic button.traffic-light:not(.flat):not(.link):not(.tab):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}

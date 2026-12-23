@@ -1,0 +1,62 @@
+name: macOS builds
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'Cargo.*'
+      - 'build.rs'
+      - 'build/macos/**'
+      - '.github/workflows/macos.yml'
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            architecture: arm64
+          - runner: macos-15-intel
+            architecture: x86_64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install native dependencies
+        run: brew install gtk4 pkgconf python
+      - name: Build and test
+        run: bash build/macos/build.sh
+      - name: Smoke test the packaged application
+        run: |
+          unzip -q "target/dist/XylarBlox-macOS-${{ matrix.architecture }}.zip" -d "$RUNNER_TEMP/package"
+          python3 - <<'PY'
+          import os
+          import subprocess
+          import sys
+
+          executable = os.path.join(
+              os.environ["RUNNER_TEMP"], "package", "XylarBlox.app", "Contents", "MacOS", "xylarblox"
+          )
+          environment = dict(os.environ)
+          environment["XYLARBLOX_SMOKE_TEST"] = "1"
+          environment["XYLARBLOX_SCREENSHOT"] = os.path.join(os.environ["RUNNER_TEMP"], "smoke.png")
+          try:
+              result = subprocess.run([executable], env=environment, timeout=90)
+          except subprocess.TimeoutExpired:
+              print("The application did not finish its smoke test", file=sys.stderr)
+              sys.exit(1)
+          sys.exit(result.returncode)
+          PY
+          test -s "$RUNNER_TEMP/smoke.png"
+          file "$RUNNER_TEMP/smoke.png"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XylarBlox-macOS-${{ matrix.architecture }}
+          path: target/dist/XylarBlox-macOS-${{ matrix.architecture }}.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: XylarBlox-macOS-${{ matrix.architecture }}-screenshot
+          path: ${{ runner.temp }}/smoke.png
+          if-no-files-found: ignore

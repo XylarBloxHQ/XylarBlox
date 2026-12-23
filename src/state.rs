@@ -1,0 +1,822 @@
+mod choice;
+mod client;
+mod environment_variables;
+mod fast_flags;
+mod launch_mode;
+mod mods;
+mod regions;
+mod roblox_settings;
+mod rosemary_options;
+mod server_history;
+
+pub use choice::Choice;
+pub use client::Client;
+pub use environment_variables::{EnvironmentVariable, EnvironmentVariables};
+pub use fast_flags::{FastFlagValue, FastFlags};
+pub use launch_mode::LaunchMode;
+pub use mods::{CursorStyle, DeathSound};
+pub use regions::{Region, Regions, country_and_city_of};
+pub use roblox_settings::{RobloxSetting, RobloxSettings, SettingKind, SettingValue};
+pub use rosemary_options::{CommandKey, PresentationMode, Renderer, SwapInterval, TitleBar};
+pub use server_history::{JoinedServer, PlayedGame, ServerHistory};
+
+use std::error::Error;
+use std::fs;
+use std::io::ErrorKind;
+use std::ops::RangeInclusive;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use gtk::glib;
+use gtk::prelude::*;
+use gtk::subclass::prelude::*;
+use imp::SavedSettings;
+use serde::{Deserialize, Serialize};
+
+pub const USE_MONITOR_REFRESH_RATE: u32 = 0;
+pub const DEFAULT_VR_RENDER_SCALE: u32 = 70;
+pub const VR_RENDER_SCALE_RANGE: RangeInclusive<u32> = 40..=150;
+pub const XYLARBLOX_RUNNER: &str = "XylarBlox";
+pub const XYLARBLOX_PREFIX: &str = "XylarBlox";
+pub const ROSEMARY_DEFAULT_PREFIX: &str = "Rosemary default";
+pub const SAME_RUNNER_AS_PLAYER: &str = "Same as Player";
+pub const AUTOMATIC_GPU: &str = "Automatic";
+
+const SAVE_DELAY_AFTER_LAST_CHANGE: Duration = Duration::from_millis(500);
+const PROPERTIES_THAT_DECIDE_CAN_PLAY: [&str; 4] = [
+    "roblox-installed",
+    "studio-installed",
+    "rosemary-installed",
+    "runner",
+];
+
+pub use crate::theme::Theme;
+
+impl Choice for Theme {
+    const ALL: &'static [Self] = &[Self::Monochrome, Self::MacTahoe, Self::Noctalia];
+    fn label(self) -> &'static str {
+        self.label()
+    }
+}
+
+pub const LONGEST_LOG: usize = 4 * 1024 * 1024;
+
+const LOG_CLEARED: &str = "log-cleared";
+const LOG_APPENDED: &str = "log-appended";
+
+macro_rules! value_or_default {
+    () => {
+        Default::default()
+    };
+    ($value:expr) => {
+        $value
+    };
+}
+
+macro_rules! app_state_properties {
+    (
+        saved_choices { $($choice:ident: $choice_value:ty,)* }
+        saved {
+            $($(#[$saved_attribute:meta])* $saved_field:ident: $saved_value:ty $(= $saved_default:expr)?,)*
+        }
+        unsaved { $($field:ident: $value:ty $(= $default:expr)?,)* }
+        read_only { $($read_only_field:ident: $read_only_value:ty,)* }
+        internal { $($internal_field:ident: $internal_value:ty,)* }
+    ) => {
+        #[derive(Default, glib::Properties)]
+        #[properties(wrapper_type = super::AppState)]
+        pub struct AppState {
+            $(
+                #[property(get, set, default)]
+                $choice: RefCell<$choice_value>,
+            )*
+            $(
+                #[property(get, set)]
+                $saved_field: RefCell<$saved_value>,
+            )*
+            $(
+                #[property(get, set $(, builder($default))?)]
+                $field: RefCell<$value>,
+            )*
+            $(
+                #[property(get)]
+                pub $read_only_field: RefCell<$read_only_value>,
+            )*
+            $(pub $internal_field: $internal_value,)*
+        }
+
+        #[derive(Serialize, Deserialize)]
+        #[serde(default)]
+        pub struct SavedSettings {
+            $(pub $choice: $choice_value,)*
+            $($(#[$saved_attribute])* pub $saved_field: $saved_value,)*
+        }
+
+        impl Default for SavedSettings {
+            fn default() -> Self {
+                Self {
+                    $($choice: Default::default(),)*
+                    $($saved_field: value_or_default!($($saved_default)?),)*
+                }
+            }
+        }
+
+        impl SavedSettings {
+            pub const FIELDS: &[&str] = &[$(stringify!($choice),)* $(stringify!($saved_field),)*];
+
+            pub fn of(state: &AppState) -> Self {
+                Self {
+                    $($choice: state.$choice.borrow().clone(),)*
+                    $($saved_field: state.$saved_field.borrow().clone(),)*
+                }
+            }
+
+            pub fn apply_to(self, state: &AppState) {
+                $(state.$choice.replace(self.$choice);)*
+                $(state.$saved_field.replace(self.$saved_field);)*
+            }
+        }
+    };
+}
+
+mod imp {
+    use super::*;
+    use glib::subclass::Signal;
+    use std::cell::RefCell;
+    use std::sync::OnceLock;
+
+    app_state_properties! {
+        saved_choices {
+            theme: Theme,
+            launch_mode: LaunchMode,
+            renderer: Renderer,
+            presentation_mode: PresentationMode,
+            opengl_swap_interval: SwapInterval,
+            title_bar: TitleBar,
+            command_key: CommandKey,
+            death_sound: DeathSound,
+            cursor_style: CursorStyle,
+        }
+        saved {
+            run_in_background: bool,
+            discord_rich_presence: bool,
+            runner: String = XYLARBLOX_RUNNER.to_owned(),
+            #[serde(skip_serializing_if = "String::is_empty")]
+            custom_runner_path: String,
+            prefix: String = XYLARBLOX_PREFIX.to_owned(),
+            gpu: String = AUTOMATIC_GPU.to_owned(),
+            mangohud: bool,
+            refresh_rate: u32 = USE_MONITOR_REFRESH_RATE,
+            show_menu_bar: bool = true,
+            #[serde(rename = "ctrl_edit_shortcuts")]
+            ctrl_for_edit_shortcuts: bool = true,
+            plain_ctrl_click: bool = true,
+            environment_variables: EnvironmentVariables,
+            #[serde(skip_serializing_if = "String::is_empty")]
+            launch_wrapper: String,
+            fast_flags: FastFlags,
+            studio_runner: String = SAME_RUNNER_AS_PLAYER.to_owned(),
+            studio_environment_variables: EnvironmentVariables,
+            studio_launch_wrapper: String,
+            studio_fast_flags: FastFlags,
+            #[serde(skip_serializing_if = "String::is_empty")]
+            preferred_region: String,
+            vr: bool,
+            vr_mirror: bool = true,
+            vr_render_scale: u32 = DEFAULT_VR_RENDER_SCALE,
+            vr_zink: bool,
+            #[serde(skip_serializing_if = "String::is_empty")]
+            custom_death_sound: String,
+            old_character_sounds: bool,
+            #[serde(skip_serializing_if = "String::is_empty")]
+            custom_cursor: String,
+            #[serde(skip_serializing_if = "String::is_empty")]
+            custom_font: String,
+            custom_mods: bool = true,
+            hide_launcher_while_playing: bool,
+            open_after_exit: bool,
+            show_playtime: bool = true,
+            playtime_seconds: u64,
+            notify_server_location: bool,
+            cpu_core_limit: u32,
+            video_memory_mb: u32,
+            block_telemetry: bool,
+            web_window: bool,
+            web_compositing: bool,
+            advanced_settings_visible: bool,
+            ultra_performance: bool,
+            performance_boost: bool = true,
+        }
+        unsaved {
+            available_runners: Vec<String>,
+            available_prefixes: Vec<String>,
+            available_gpus: Vec<String>,
+            darwin_base_installed: bool,
+            newer_darwin_base: String,
+            newer_xylarblox_rosemary: String,
+            available_studio_runners: Vec<String>,
+            regions: Regions,
+            roblox_settings: RobloxSettings,
+            server_history: ServerHistory,
+            signed_in: bool,
+            available_update: String,
+            update_status: String,
+            vr_status: String,
+            first_launch: bool,
+            roblox_version: String,
+            studio_version: String,
+            selected_client: Client = Client::default(),
+            running_client: Client = Client::default(),
+            busy: bool,
+            task_description: String,
+            task_progress: f64,
+            error_message: String,
+            running: bool,
+            roblox_graphics_started: bool,
+            stopping: bool,
+            roblox_installed: bool,
+            studio_installed: bool,
+            rosemary_installed: bool,
+        }
+        read_only {
+            can_play: bool,
+            can_open_studio: bool,
+        }
+        internal {
+            pending_save: RefCell<Option<glib::SourceId>>,
+            log: RefCell<String>,
+        }
+    }
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for AppState {
+        const NAME: &'static str = "XylarBloxAppState";
+        type Type = super::AppState;
+    }
+
+    #[glib::derived_properties]
+    impl ObjectImpl for AppState {
+        fn signals() -> &'static [Signal] {
+            static SIGNALS: OnceLock<Vec<Signal>> = OnceLock::new();
+            SIGNALS.get_or_init(|| {
+                vec![
+                    Signal::builder(LOG_CLEARED).build(),
+                    Signal::builder(LOG_APPENDED)
+                        .param_types([String::static_type()])
+                        .build(),
+                ]
+            })
+        }
+    }
+}
+
+glib::wrapper! {
+    pub struct AppState(ObjectSubclass<imp::AppState>);
+}
+
+impl AppState {
+    pub fn load() -> Self {
+        let LoadedSettings {
+            mut settings,
+            file_existed,
+            problem,
+            save_repaired_settings,
+        } = read_saved_settings();
+        settings.vr_render_scale = settings
+            .vr_render_scale
+            .clamp(*VR_RENDER_SCALE_RANGE.start(), *VR_RENDER_SCALE_RANGE.end());
+
+        let state: Self = glib::Object::builder()
+            .property("available-runners", vec![XYLARBLOX_RUNNER.to_owned()])
+            .property(
+                "available-prefixes",
+                vec![
+                    XYLARBLOX_PREFIX.to_owned(),
+                    ROSEMARY_DEFAULT_PREFIX.to_owned(),
+                ],
+            )
+            .property("available-gpus", gpus_until_listed(&settings.gpu))
+            .property("first-launch", !file_existed)
+            .build();
+        settings.apply_to(state.imp());
+
+        state.connect_notify_local(None, |state, property| {
+            if SavedSettings::FIELDS.contains(&property.name().replace('-', "_").as_str()) {
+                state.schedule_save();
+            }
+        });
+        state.follow_properties(&["available-runners"], Self::offer_runners_to_studio);
+        state.follow_properties(&PROPERTIES_THAT_DECIDE_CAN_PLAY, Self::update_can_play);
+        state.follow_properties(&["vr"], Self::use_opengl_while_in_vr);
+
+        if state.first_launch() || save_repaired_settings {
+            state.schedule_save();
+        }
+
+        if let Some(problem) = problem {
+            let state = state.clone();
+            glib::idle_add_local_once(move || state.report_error(&problem));
+        }
+
+        state
+    }
+
+    pub fn connect_properties_notify(
+        &self,
+        properties: &[&str],
+        handler: impl Fn(&Self) + 'static,
+    ) -> Vec<glib::SignalHandlerId> {
+        let handler = Rc::new(handler);
+        properties
+            .iter()
+            .map(|property| {
+                let handler = handler.clone();
+                self.connect_notify_local(Some(property), move |state, _| handler(state))
+            })
+            .collect()
+    }
+
+    fn offer_runners_to_studio(&self) {
+        let runners = std::iter::once(SAME_RUNNER_AS_PLAYER.to_owned())
+            .chain(self.available_runners())
+            .collect::<Vec<_>>();
+        self.set_available_studio_runners(runners);
+    }
+
+    pub fn follow_properties(&self, properties: &[&str], handler: impl Fn(&Self) + 'static) {
+        handler(self);
+        self.connect_properties_notify(properties, handler);
+    }
+
+    pub fn report_error(&self, message: &str) {
+        eprintln!("{message}");
+        self.set_error_message(message);
+    }
+
+    pub fn log(&self) -> String {
+        self.imp().log.borrow().clone()
+    }
+
+    pub fn clear_log(&self) {
+        self.imp().log.borrow_mut().clear();
+        self.emit_by_name::<()>(LOG_CLEARED, &[]);
+    }
+
+    pub fn append_log(&self, text: &str) {
+        {
+            let mut log = self.imp().log.borrow_mut();
+            log.push_str(text);
+            if log.len() > LONGEST_LOG {
+                drop_oldest_lines(&mut log, LONGEST_LOG / 2);
+            }
+        }
+        self.emit_by_name::<()>(LOG_APPENDED, &[&text]);
+    }
+
+    pub fn connect_log_cleared(&self, handler: impl Fn(&Self) + 'static) -> glib::SignalHandlerId {
+        self.connect_local(LOG_CLEARED, false, move |values| {
+            let state = values[0]
+                .get::<Self>()
+                .expect("signal is emitted by AppState");
+            handler(&state);
+            None
+        })
+    }
+
+    pub fn connect_log_appended(
+        &self,
+        handler: impl Fn(&Self, &str) + 'static,
+    ) -> glib::SignalHandlerId {
+        self.connect_local(LOG_APPENDED, false, move |values| {
+            let state = values[0]
+                .get::<Self>()
+                .expect("signal is emitted by AppState");
+            let text = values[1].get::<&str>().expect("log-appended carries text");
+            handler(&state, text);
+            None
+        })
+    }
+
+    pub fn save_pending_changes(&self) {
+        if let Some(pending_save) = self.imp().pending_save.take() {
+            pending_save.remove();
+            self.save();
+        }
+    }
+
+    pub fn is_installed(&self, client: Client) -> bool {
+        match client {
+            Client::Player => self.roblox_installed(),
+            Client::Studio => self.studio_installed(),
+        }
+    }
+
+    pub fn version_of(&self, client: Client) -> String {
+        match client {
+            Client::Player => self.roblox_version(),
+            Client::Studio => self.studio_version(),
+        }
+    }
+
+    pub fn can_start(&self, client: Client) -> bool {
+        match client {
+            Client::Player => self.can_play(),
+            Client::Studio => self.can_open_studio(),
+        }
+    }
+
+    pub fn is_running(&self, client: Client) -> bool {
+        self.running() && self.running_client() == client
+    }
+
+    pub fn current_client(&self) -> Client {
+        if self.running() {
+            self.running_client()
+        } else {
+            self.selected_client()
+        }
+    }
+
+    fn use_opengl_while_in_vr(&self) {
+        if self.vr() && self.renderer() != Renderer::OpenGl {
+            self.set_renderer(Renderer::OpenGl);
+        }
+    }
+
+    fn update_can_play(&self) {
+        let runner_will_be_installed_on_play = self.runner() == XYLARBLOX_RUNNER;
+        let runner_is_ready = self.rosemary_installed() || runner_will_be_installed_on_play;
+
+        let can_play = self.roblox_installed() && runner_is_ready;
+        let could_play = self.imp().can_play.replace(can_play);
+        if could_play != can_play {
+            self.notify_can_play();
+        }
+
+        let can_open_studio = self.studio_installed() && runner_is_ready;
+        let could_open_studio = self.imp().can_open_studio.replace(can_open_studio);
+        if could_open_studio != can_open_studio {
+            self.notify_can_open_studio();
+        }
+    }
+
+    fn schedule_save(&self) {
+        if let Some(previous_save) = self.imp().pending_save.take() {
+            previous_save.remove();
+        }
+
+        let state = self.clone();
+        let pending_save = glib::timeout_add_local_once(SAVE_DELAY_AFTER_LAST_CHANGE, move || {
+            state.imp().pending_save.take();
+            state.save();
+        });
+
+        self.imp().pending_save.replace(Some(pending_save));
+    }
+
+    fn save(&self) {
+        if let Err(error) = write_saved_settings(&SavedSettings::of(self.imp())) {
+            eprintln!(
+                "Failed to save settings to {}: {error}",
+                settings_path().display()
+            );
+        }
+    }
+}
+
+fn drop_oldest_lines(log: &mut String, kept_length: usize) {
+    let earliest_kept = log.len().saturating_sub(kept_length);
+    let first_kept_line = log.as_bytes()[earliest_kept..]
+        .iter()
+        .position(|&byte| byte == b'\n')
+        .map_or(log.len(), |line_end| earliest_kept + line_end + 1);
+    log.drain(..first_kept_line);
+}
+
+fn gpus_until_listed(saved_gpu: &str) -> Vec<String> {
+    let mut gpus = vec![AUTOMATIC_GPU.to_owned()];
+    if saved_gpu != AUTOMATIC_GPU {
+        gpus.push(saved_gpu.to_owned());
+    }
+    gpus
+}
+
+pub fn settings_path() -> PathBuf {
+    glib::user_config_dir()
+        .join("xylarblox")
+        .join("config.toml")
+}
+
+enum SettingsProblem {
+    Unparsable,
+    InvalidValues(Vec<String>),
+}
+
+fn parse_settings(contents: &str) -> (SavedSettings, Option<SettingsProblem>) {
+    let Ok(table) = toml::from_str::<toml::Table>(contents) else {
+        return (SavedSettings::default(), Some(SettingsProblem::Unparsable));
+    };
+    let table = hidden_title_bar_as_hidden_menu_bar(table);
+    let table = forced_opengl_as_renderer(table);
+    let table = studio_copies_players_launch_options(table);
+    if let Ok(settings) = table.clone().try_into::<SavedSettings>() {
+        return (settings, None);
+    }
+
+    let (readable, unreadable): (toml::Table, toml::Table) =
+        table.into_iter().partition(|(name, value)| {
+            toml::Table::from_iter([(name.clone(), value.clone())])
+                .try_into::<SavedSettings>()
+                .is_ok()
+        });
+    let settings = readable.try_into().unwrap_or_default();
+    let names = unreadable.keys().cloned().collect();
+    (settings, Some(SettingsProblem::InvalidValues(names)))
+}
+
+fn hidden_title_bar_as_hidden_menu_bar(mut table: toml::Table) -> toml::Table {
+    let title_bar_is_hidden =
+        table.get("title_bar").and_then(toml::Value::as_str) == Some("hidden");
+    if title_bar_is_hidden {
+        table.insert("title_bar".to_owned(), "system".into());
+        table.insert("show_menu_bar".to_owned(), false.into());
+    }
+    table
+}
+
+fn forced_opengl_as_renderer(mut table: toml::Table) -> toml::Table {
+    let opengl_was_forced = table
+        .remove("force_opengl")
+        .is_some_and(|forced| forced.as_bool() == Some(true));
+    if opengl_was_forced && !table.contains_key("renderer") {
+        table.insert("renderer".to_owned(), "opengl".into());
+    }
+    table
+}
+
+fn studio_copies_players_launch_options(mut table: toml::Table) -> toml::Table {
+    let studio_and_player_options = [
+        ("studio_environment_variables", "environment_variables"),
+        ("studio_launch_wrapper", "launch_wrapper"),
+    ];
+    for (studio_option, player_option) in studio_and_player_options {
+        if !table.contains_key(studio_option)
+            && let Some(players) = table.get(player_option).cloned()
+        {
+            table.insert(studio_option.to_owned(), players);
+        }
+    }
+    table
+}
+
+struct LoadedSettings {
+    settings: SavedSettings,
+    file_existed: bool,
+    problem: Option<String>,
+    save_repaired_settings: bool,
+}
+
+impl SettingsProblem {
+    fn explanation(&self, kept_copy: Option<&Path>) -> String {
+        let what_happened = match self {
+            Self::Unparsable => {
+                "XylarBlox couldn't read your settings file, so every setting is back to its default."
+                    .to_owned()
+            }
+            Self::InvalidValues(names) => format!(
+                "Some of your settings had values XylarBlox doesn't understand, so they're back to their defaults: {}.",
+                names.join(", ")
+            ),
+        };
+        match kept_copy {
+            Some(copy) => format!(
+                "{what_happened} A copy of the old file is at {}.",
+                copy.display()
+            ),
+            None => what_happened,
+        }
+    }
+}
+
+fn keep_copy_of_damaged_settings(path: &Path) -> Option<PathBuf> {
+    let seconds = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs());
+    let copy = path.with_extension(format!("toml.damaged-{seconds}"));
+    match fs::copy(path, &copy) {
+        Ok(_) => Some(copy),
+        Err(error) => {
+            eprintln!("Couldn't keep a copy of {}: {error}", path.display());
+            None
+        }
+    }
+}
+
+fn read_saved_settings() -> LoadedSettings {
+    let path = settings_path();
+
+    let contents = match fs::read_to_string(&path) {
+        Ok(contents) => contents,
+        Err(error) if error.kind() == ErrorKind::NotFound => {
+            return LoadedSettings {
+                settings: SavedSettings::default(),
+                file_existed: false,
+                problem: None,
+                save_repaired_settings: false,
+            };
+        }
+        Err(error) => {
+            return LoadedSettings {
+                settings: SavedSettings::default(),
+                file_existed: true,
+                problem: Some(format!(
+                    "XylarBlox couldn't open your settings file at {} ({error}), so it's using the default settings for now.",
+                    path.display()
+                )),
+                save_repaired_settings: false,
+            };
+        }
+    };
+
+    let (settings, problem) = parse_settings(&contents);
+    let kept_copy = problem
+        .as_ref()
+        .and_then(|_| keep_copy_of_damaged_settings(&path));
+    let problem = problem.map(|problem| problem.explanation(kept_copy.as_deref()));
+    LoadedSettings {
+        settings,
+        file_existed: true,
+        problem,
+        save_repaired_settings: kept_copy.is_some(),
+    }
+}
+
+fn write_saved_settings(settings: &SavedSettings) -> Result<(), Box<dyn Error>> {
+    let path = settings_path();
+    let unfinished_path = path.with_extension("toml.partial");
+
+    if let Some(directory) = path.parent() {
+        fs::create_dir_all(directory)?;
+    }
+    fs::write(&unfinished_path, toml::to_string_pretty(settings)?)?;
+    fs::rename(&unfinished_path, &path)?;
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dropping_old_log_lines_keeps_only_whole_recent_ones() {
+        let mut log = "old €uro\nmiddle\nnewest\n".to_owned();
+        drop_oldest_lines(&mut log, 10);
+        assert_eq!(log, "newest\n");
+
+        let mut splits_a_character = "€€€\nkept\n".to_owned();
+        drop_oldest_lines(&mut splits_a_character, 8);
+        assert_eq!(splits_a_character, "kept\n");
+
+        let mut one_long_line = "x".repeat(100);
+        drop_oldest_lines(&mut one_long_line, 10);
+        assert_eq!(one_long_line, "");
+    }
+
+    #[test]
+    fn reads_a_valid_settings_file() {
+        let (settings, problem) =
+            parse_settings("runner = \"Butter\"\nmangohud = true\nrenderer = \"opengl\"\n");
+        assert!(problem.is_none());
+        assert_eq!(settings.runner, "Butter");
+        assert!(settings.mangohud);
+        assert_eq!(settings.renderer, Renderer::OpenGl);
+    }
+
+    #[test]
+    fn settings_default_to_runtime_presentation() {
+        let settings = SavedSettings::default();
+        assert_eq!(settings.presentation_mode, PresentationMode::Default);
+        assert_eq!(settings.opengl_swap_interval, SwapInterval::Default);
+    }
+
+    #[test]
+    fn saved_default_presentation_survives_reload() {
+        let (settings, problem) =
+            parse_settings("presentation_mode = \"default\"\nopengl_swap_interval = \"default\"\n");
+        assert!(problem.is_none());
+        assert_eq!(settings.presentation_mode, PresentationMode::Default);
+        assert_eq!(settings.opengl_swap_interval, SwapInterval::Default);
+    }
+
+    #[test]
+    fn missing_settings_get_their_defaults() {
+        let (settings, problem) = parse_settings("mangohud = true\n");
+        assert!(problem.is_none());
+        assert_eq!(settings.runner, XYLARBLOX_RUNNER);
+        assert_eq!(settings.prefix, XYLARBLOX_PREFIX);
+        assert!(!settings.discord_rich_presence);
+        assert!(settings.vr_mirror);
+        assert!(settings.show_menu_bar);
+        assert_eq!(settings.vr_render_scale, DEFAULT_VR_RENDER_SCALE);
+        assert!(settings.custom_mods);
+        assert!(settings.show_playtime);
+        assert!(settings.ctrl_for_edit_shortcuts);
+    }
+
+    #[test]
+    fn ctrl_shortcuts_turn_on_for_settings_saved_with_the_old_default() {
+        let (settings, problem) = parse_settings("ctrl_for_edit_shortcuts = false\n");
+        assert!(problem.is_none());
+        assert!(settings.ctrl_for_edit_shortcuts);
+
+        let (settings, problem) = parse_settings("ctrl_edit_shortcuts = false\n");
+        assert!(problem.is_none());
+        assert!(!settings.ctrl_for_edit_shortcuts);
+    }
+
+    #[test]
+    fn keeps_the_settings_it_understands_when_one_value_is_unknown() {
+        let (settings, problem) =
+            parse_settings("runner = \"Butter\"\nmangohud = true\nrenderer = \"vulkan\"\n");
+        assert_eq!(settings.runner, "Butter");
+        assert!(settings.mangohud);
+        assert_eq!(settings.renderer, Renderer::default());
+        assert!(
+            matches!(problem, Some(SettingsProblem::InvalidValues(names)) if names == ["renderer"])
+        );
+    }
+
+    #[test]
+    fn falls_back_to_defaults_when_the_file_is_not_toml() {
+        let (settings, problem) = parse_settings("this is = = not toml");
+        assert!(matches!(problem, Some(SettingsProblem::Unparsable)));
+        assert_eq!(settings.runner, XYLARBLOX_RUNNER);
+        assert!(!settings.mangohud);
+    }
+
+    #[test]
+    fn a_hidden_title_bar_becomes_a_system_title_bar_without_menus() {
+        let (settings, problem) = parse_settings("title_bar = \"hidden\"\n");
+        assert!(problem.is_none());
+        assert_eq!(settings.title_bar, TitleBar::System);
+        assert!(!settings.show_menu_bar);
+    }
+
+    #[test]
+    fn studio_starts_with_the_players_launch_options() {
+        let (settings, problem) = parse_settings(
+            "launch_wrapper = \"gamemoderun\"\n\
+             [[environment_variables]]\nname = \"A\"\nvalue = \"1\"\nenabled = true\n",
+        );
+        assert!(problem.is_none());
+        assert_eq!(settings.studio_runner, SAME_RUNNER_AS_PLAYER);
+        assert_eq!(settings.studio_launch_wrapper, "gamemoderun");
+        assert_eq!(settings.studio_environment_variables.0[0].name, "A");
+        assert!(settings.studio_fast_flags.0.is_empty());
+    }
+
+    #[test]
+    fn studio_keeps_its_own_launch_options_once_saved() {
+        let (settings, problem) = parse_settings(
+            "launch_wrapper = \"gamemoderun\"\nstudio_launch_wrapper = \"\"\n\
+             studio_runner = \"XylarBlox\"\nstudio_environment_variables = []\n",
+        );
+        assert!(problem.is_none());
+        assert_eq!(settings.studio_runner, XYLARBLOX_RUNNER);
+        assert_eq!(settings.studio_launch_wrapper, "");
+        assert!(settings.studio_environment_variables.0.is_empty());
+    }
+
+    #[test]
+    fn forced_opengl_becomes_the_opengl_renderer() {
+        let (settings, problem) = parse_settings("force_opengl = true\n");
+        assert!(problem.is_none());
+        assert_eq!(settings.renderer, Renderer::OpenGl);
+
+        let (settings, _) = parse_settings("force_opengl = true\nrenderer = \"metal\"\n");
+        assert_eq!(settings.renderer, Renderer::Metal);
+    }
+
+    #[test]
+    fn saving_and_loading_keeps_every_setting() {
+        let settings = SavedSettings {
+            runner: "Butter".to_owned(),
+            launch_wrapper: "gamemoderun".to_owned(),
+            ..SavedSettings::default()
+        };
+        let (loaded, problem) = parse_settings(&toml::to_string_pretty(&settings).unwrap());
+        assert!(problem.is_none());
+        assert_eq!(loaded.runner, "Butter");
+        assert_eq!(loaded.studio_launch_wrapper, "");
+    }
+
+    #[test]
+    fn ignores_settings_it_does_not_know_about() {
+        let (settings, problem) =
+            parse_settings("mangohud = true\nsetting_from_a_newer_xylarblox = 1\n");
+        assert!(problem.is_none());
+        assert!(settings.mangohud);
+    }
+}
