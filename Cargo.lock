@@ -2208,7 +2208,7 @@ dependencies = [
 
 [[package]]
 name = "xylarblox"
-version = "0.53.0"
+version = "0.53.1"
 dependencies = [
  "anyhow",
  "ash",
@@ -2234,7 +2234,7 @@ dependencies = [
 
 [[package]]
 name = "xylarblox-web-window"
-version = "0.53.0"
+version = "0.53.1"
 dependencies = [
  "anyhow",
  "async-channel",
