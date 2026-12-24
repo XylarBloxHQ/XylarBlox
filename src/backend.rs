@@ -425,6 +425,7 @@ fn start_playing(state: &AppState, destination: Destination) {
     run_task(
         state,
         move |progress| {
+            let update_check = roblox::start_update_check(Client::Player, installed.as_ref());
             if should_install_xylarblox_rosemary {
                 xylarblox_rosemary::install(progress)?;
             }
@@ -433,7 +434,7 @@ fn start_playing(state: &AppState, destination: Destination) {
             let rosemary = runner.executable.clone();
 
             update_darwin_base_before_launch(&rosemary, prefix_to_update.as_deref(), progress);
-            roblox::install_or_update(Client::Player, installed.as_ref(), progress)?;
+            roblox::install_or_update(Client::Player, installed.as_ref(), update_check, progress)?;
             progress.step("Applying mods");
             mods::prepare(&mod_settings)?;
             let vr_session = vr_settings.map(|settings| vr::prepare(settings, &rosemary));
@@ -470,6 +471,7 @@ pub fn open_studio(state: &AppState, target: StudioTarget) {
     run_task(
         state,
         move |progress| {
+            let update_check = roblox::start_update_check(Client::Studio, installed.as_ref());
             if should_install_xylarblox_rosemary {
                 xylarblox_rosemary::install(progress)?;
             }
@@ -480,7 +482,7 @@ pub fn open_studio(state: &AppState, target: StudioTarget) {
                 prefix_to_update.as_deref(),
                 progress,
             );
-            roblox::install_or_update(Client::Studio, installed.as_ref(), progress)?;
+            roblox::install_or_update(Client::Studio, installed.as_ref(), update_check, progress)?;
             Ok(runner)
         },
         move |state, runner| {
@@ -555,12 +557,28 @@ pub fn use_custom_runner(state: &AppState, executable: &Path) {
 fn refresh_selected_runner_status(state: &AppState) {
     let installed_runner = selected_runner(state).filter(Runner::is_installed);
     state.set_rosemary_installed(installed_runner.is_some());
-    state.set_vr_status(vr::status(
-        installed_runner
-            .as_ref()
-            .map(|runner| runner.executable.as_path()),
-    ));
+    refresh_vr_status(state, installed_runner.as_ref());
     look_for_newer_darwin_base(state, installed_runner);
+}
+
+fn refresh_vr_status(state: &AppState, installed_runner: Option<&Runner>) {
+    let rosemary = installed_runner.map(|runner| runner.executable.clone());
+    let checked_rosemary = rosemary.clone();
+    let state = state.clone();
+    run_quietly(
+        move || Ok(vr::status(rosemary.as_deref())),
+        move |status| match status {
+            Ok(status) => {
+                let selected_rosemary = selected_runner(&state)
+                    .filter(Runner::is_installed)
+                    .map(|runner| runner.executable);
+                if selected_rosemary == checked_rosemary {
+                    state.set_vr_status(status);
+                }
+            }
+            Err(error) => eprintln!("Couldn't check whether VR is available: {error:#}"),
+        },
+    );
 }
 
 fn prefer_an_installed_runner(state: &AppState) {

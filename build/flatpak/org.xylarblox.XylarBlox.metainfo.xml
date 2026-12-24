@@ -43,6 +43,14 @@
     <display_length compare="ge">768</display_length>
   </supports>
   <releases>
+    <release version="0.53.3" date="2026-12-24">
+      <description>
+        <ul>
+          <li>Roblox Studio starts sooner after clicking it</li>
+          <li>A slow connection no longer holds up opening Studio for more than a few seconds</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.53.2" date="2026-12-24">
       <description>
         <ul>

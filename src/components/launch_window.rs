@@ -8,6 +8,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 const PULSE_EVERY: Duration = Duration::from_millis(100);
+const LET_QUICK_LAUNCHES_START_FIRST: Duration = Duration::from_millis(150);
 
 const PROPERTIES_THAT_DECIDE_LAUNCH_FINISHED: [&str; 3] =
     ["busy", "running", "roblox-graphics-started"];
@@ -65,6 +66,23 @@ impl LaunchProgress {
             pulsing.remove();
         }
     }
+}
+
+pub fn present_unless_launch_finishes_soon(window: &adw::ApplicationWindow, state: &AppState) {
+    glib::timeout_add_local_once(
+        LET_QUICK_LAUNCHES_START_FIRST,
+        glib::clone!(
+            #[weak]
+            window,
+            #[weak]
+            state,
+            move || {
+                if !launch_finished(&state) {
+                    window.present();
+                }
+            }
+        ),
+    );
 }
 
 pub fn launch_window(app: &adw::Application, state: &AppState) -> adw::ApplicationWindow {

@@ -5,6 +5,8 @@ use anyhow::{Context, bail};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::{Mutex, PoisonError};
+use std::time::SystemTime;
 
 const STATE_FILE: &str = ".rosemary/state.yaml";
 const DARWIN_BASE_ENTRY: &str = "base:";
@@ -23,6 +25,20 @@ pub fn location_of(prefix_name: &str) -> Option<PathBuf> {
         (prefix_name == ROSEMARY_DEFAULT_PREFIX).then(paths::rosemary_default_prefix_directory)
     })
 }
+
+#[derive(PartialEq, Eq)]
+struct DarwinBaseQuestion {
+    rosemary: PathBuf,
+    prefix_directory: PathBuf,
+    prefix_changed_at: SystemTime,
+}
+
+struct DarwinBaseAnswer {
+    question: DarwinBaseQuestion,
+    newer_release: Option<String>,
+}
+
+static LAST_DARWIN_BASE_ANSWER: Mutex<Option<DarwinBaseAnswer>> = Mutex::new(None);
 
 pub fn path_seen_from_macos(prefix_directory: Option<&Path>, host_path: &Path) -> PathBuf {
     let path_inside_prefix = prefix_directory.and_then(|prefix_directory| {
@@ -71,6 +87,34 @@ pub fn update_darwin_base_if_outdated(
 }
 
 pub fn newer_darwin_base(
+    rosemary: &Path,
+    prefix_directory: &Path,
+) -> anyhow::Result<Option<String>> {
+    let question = DarwinBaseQuestion {
+        rosemary: rosemary.to_owned(),
+        prefix_directory: prefix_directory.to_owned(),
+        prefix_changed_at: fs::metadata(prefix_directory.join(STATE_FILE))
+            .and_then(|state| state.modified())
+            .context("Couldn't read the prefix's state")?,
+    };
+    let mut last_answer = LAST_DARWIN_BASE_ANSWER
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    if let Some(answer) = last_answer
+        .as_ref()
+        .filter(|answer| answer.question == question)
+    {
+        return Ok(answer.newer_release.clone());
+    }
+    let newer_release = ask_for_newer_darwin_base(rosemary, prefix_directory)?;
+    *last_answer = Some(DarwinBaseAnswer {
+        question,
+        newer_release: newer_release.clone(),
+    });
+    Ok(newer_release)
+}
+
+fn ask_for_newer_darwin_base(
     rosemary: &Path,
     prefix_directory: &Path,
 ) -> anyhow::Result<Option<String>> {

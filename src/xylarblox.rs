@@ -2,7 +2,7 @@ use crate::backend::{self, LaunchRequest};
 use crate::components::close_roblox_dialog::confirm_closing_roblox;
 use crate::components::error_dialog::show_errors_from;
 use crate::components::header::bar;
-use crate::components::launch_window::launch_window;
+use crate::components::launch_window::{launch_window, present_unless_launch_finishes_soon};
 use crate::components::play_action::PlayAction;
 use crate::components::tray::{TrayIcon, TrayRequest};
 use crate::components::update_banner::update_banner;
@@ -126,7 +126,7 @@ impl XylarBlox {
         self.state.set_selected_client(request.client());
         backend::launch(&self.state, request);
         if self.state.busy() {
-            self.launch_window.present();
+            present_unless_launch_finishes_soon(&self.launch_window, &self.state);
         }
     }
 
