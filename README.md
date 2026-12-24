@@ -18,7 +18,7 @@
 
 ## Install
 
-**For the moment, XylarBlox is only available for Ubuntu** (26.04, x86-64).
+**For the moment, XylarBlox is only available for Ubuntu** (24.04 and 26.04, x86-64).
 
 <a href="https://github.com/Raye-Linux/store">
   <img src="assets/raye-store-badge.png" alt="Get it on Raye Store" width="220">
@@ -65,13 +65,14 @@ cd build/flatpak && flatpak-builder --force-clean --user --install-deps-from=fla
 
 The AppImage is written to `build/appimage/XylarBlox-x86_64.AppImage`.
 
-**Build a Debian package (on Ubuntu 26.04):**
+**Build a Debian package (as root in an Ubuntu 24.04 container):**
 
 ```
+./build/deb/prepare.sh
 ./build/deb/build.sh
 ```
 
-The package is written to `build/deb/XylarBlox-v<version>-amd64.deb`. It needs `libgtk-4-dev`, `libadwaita-1-dev`, `libwebkitgtk-6.0-dev`, `libsoup-3.0-dev`, `clang`, `lld` and `dpkg-dev`.
+The package is written to `build/deb/XylarBlox-v<version>-amd64.deb`. `prepare.sh` installs the build dependencies and builds the GTK and libadwaita that the package carries, because Ubuntu 24.04 ships older ones. The package needs glibc 2.39-0ubuntu8.14 or newer; when it is missing, XylarBlox offers to update it from the system's repositories.
 
 **Nix:**
 

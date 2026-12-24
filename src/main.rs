@@ -1,3 +1,5 @@
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 mod fps;
 mod platform;
 #[cfg(any(windows, test))]

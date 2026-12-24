@@ -13,6 +13,16 @@ Copyright: the authors named in Archivo-OFL.txt and JetBrainsMono-OFL.txt
 License: OFL-1.1
  The full license is in /usr/share/doc/xylarblox.
 
+Files: usr/lib/xylarblox/bundled/lib/*
+Copyright: the authors of GTK, libadwaita, GLib, Pango, cairo, HarfBuzz and Wayland
+License: LGPL-2.1+ and Expat
+Comment:
+ Unmodified builds of the releases named in build/deb/sources.sha256 and of the
+ Ubuntu source packages wayland, harfbuzz and cairo. GTK, libadwaita, GLib,
+ Pango and cairo are under the LGPL; HarfBuzz and Wayland are under the Expat
+ license. On Debian systems, the full text of the LGPL is in
+ /usr/share/common-licenses/LGPL-2.1.
+
 License: GPL-3.0-only
  On Debian systems, the full text of the GNU General Public License version 3
  is in /usr/share/common-licenses/GPL-3.

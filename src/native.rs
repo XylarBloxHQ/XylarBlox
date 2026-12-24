@@ -1,38 +1,35 @@
 use adw::prelude::*;
-use anyhow::bail;
 use gtk::glib;
-use std::process::Command;
 
 pub fn ensure_player_closed() -> anyhow::Result<()> {
-    let running = if cfg!(target_os = "windows") {
-        let output = Command::new("tasklist.exe")
-            .args([
-                "/FI",
-                "IMAGENAME eq RobloxPlayerBeta.exe",
-                "/FO",
-                "CSV",
-                "/NH",
-            ])
-            .output()?;
-        anyhow::ensure!(
-            output.status.success(),
-            "Could not check running applications"
-        );
-        String::from_utf8_lossy(&output.stdout)
-            .to_ascii_lowercase()
-            .contains("\"robloxplayerbeta.exe\"")
-    } else {
-        let status = Command::new("pgrep")
-            .args(["-x", "RobloxPlayer"])
-            .status()?;
-        match status.code() {
-            Some(0) => true,
-            Some(1) => false,
-            _ => bail!("Could not check running applications"),
-        }
-    };
-    anyhow::ensure!(!running, "Close Roblox Player before saving its settings.");
+    anyhow::ensure!(
+        !player_is_running()?,
+        "Close Roblox Player before saving its settings."
+    );
     Ok(())
+}
+
+#[cfg(target_os = "windows")]
+fn player_is_running() -> anyhow::Result<bool> {
+    let output = crate::process::tasklist("IMAGENAME eq RobloxPlayerBeta.exe")?;
+    anyhow::ensure!(
+        output.status.success(),
+        "Could not check running applications"
+    );
+    let running = crate::process::client_in_tasklist(&String::from_utf8_lossy(&output.stdout));
+    Ok(running == Some(crate::state::Client::Player))
+}
+
+#[cfg(target_os = "macos")]
+fn player_is_running() -> anyhow::Result<bool> {
+    let status = std::process::Command::new("pgrep")
+        .args(["-x", "RobloxPlayer"])
+        .status()?;
+    match status.code() {
+        Some(0) => Ok(true),
+        Some(1) => Ok(false),
+        _ => anyhow::bail!("Could not check running applications"),
+    }
 }
 
 #[cfg(target_os = "macos")]

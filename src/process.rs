@@ -1,5 +1,15 @@
 use crate::state::Client;
 
+#[cfg(windows)]
+pub fn tasklist(filter: &str) -> std::io::Result<std::process::Output> {
+    use std::os::windows::process::CommandExt;
+    const WITHOUT_CONSOLE_WINDOW: u32 = 0x0800_0000;
+    std::process::Command::new("tasklist.exe")
+        .args(["/FI", filter, "/FO", "CSV", "/NH"])
+        .creation_flags(WITHOUT_CONSOLE_WINDOW)
+        .output()
+}
+
 pub fn client_in_tasklist(csv: &str) -> Option<Client> {
     csv.lines().find_map(|line| {
         let image = line.split(',').next()?.trim().trim_matches('"');

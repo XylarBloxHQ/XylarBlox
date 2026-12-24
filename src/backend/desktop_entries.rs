@@ -21,6 +21,8 @@ pub struct DesktopEntry {
     pub shown_in_app_menu: bool,
 }
 
+const LAUNCHER_VARIABLE: &str = "XYLARBLOX_LAUNCHER";
+
 enum Launcher {
     Flatpak { app_id: String },
     Executable(PathBuf),
@@ -33,13 +35,19 @@ impl Launcher {
                 std::env::var("FLATPAK_ID").context("Couldn't find XylarBlox's Flatpak ID")?;
             return Ok(Self::Flatpak { app_id });
         }
-        match updater::running_appimage() {
-            Some(appimage) => Ok(Self::Executable(appimage)),
+        match installed_launcher().or_else(updater::running_appimage) {
+            Some(launcher) => Ok(Self::Executable(launcher)),
             None => std::env::current_exe()
                 .map(Self::Executable)
                 .context("Couldn't find XylarBlox's executable"),
         }
     }
+}
+
+fn installed_launcher() -> Option<PathBuf> {
+    std::env::var_os(LAUNCHER_VARIABLE)
+        .map(PathBuf::from)
+        .filter(|launcher| launcher.is_absolute() && launcher.is_file())
 }
 
 impl DesktopEntry {

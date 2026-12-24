@@ -3,8 +3,8 @@ Version: @VERSION@
 Architecture: amd64
 Maintainer: Mrmariix <248965667+mrmariixx@users.noreply.github.com>
 Installed-Size: @SIZE@
-Depends: @LIBRARIES@, desktop-file-utils, shared-mime-info, hicolor-icon-theme, xdg-utils
-Recommends: xdg-desktop-portal, mesa-vulkan-drivers | nvidia-driver
+Depends: libc6 (>= @GLIBC@), libadwaita-1-0, @LIBRARIES@, adwaita-icon-theme, librsvg2-common, desktop-file-utils, shared-mime-info, hicolor-icon-theme, xdg-utils
+Recommends: xdg-desktop-portal, mesa-vulkan-drivers | nvidia-driver, zenity | kdialog, pkexec | policykit-1
 Section: utils
 Priority: optional
 Homepage: https://github.com/XylarBloxHQ/XylarBlox

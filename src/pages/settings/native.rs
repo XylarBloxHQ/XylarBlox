@@ -35,7 +35,10 @@ pub fn settings_page(state: &AppState) -> gtk::Widget {
 
 fn display_group() -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::builder().title("Displays").build();
-    let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    let content = gtk::ListBox::builder()
+        .selection_mode(gtk::SelectionMode::None)
+        .css_classes(["boxed-list"])
+        .build();
     group.add(&content);
     if let Some(display) = gtk::gdk::Display::default() {
         let monitors = display.monitors();
@@ -51,7 +54,7 @@ fn display_group() -> adw::PreferencesGroup {
     group
 }
 
-fn refresh_displays(content: &gtk::Box, monitors: &gtk::gio::ListModel) {
+fn refresh_displays(content: &gtk::ListBox, monitors: &gtk::gio::ListModel) {
     while let Some(child) = content.first_child() {
         content.remove(&child);
     }

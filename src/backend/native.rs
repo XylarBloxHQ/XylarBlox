@@ -2,6 +2,8 @@
 mod performance;
 #[cfg(target_os = "windows")]
 mod windows_performance;
+#[cfg(target_os = "windows")]
+mod windows_shell;
 
 use crate::state::{AppState, Client, RobloxSetting, RobloxSettings, SettingValue};
 use gtk::{gio, glib};
@@ -200,7 +202,7 @@ pub fn open(state: &AppState, client: Client) {
                     Client::Player => "roblox:",
                     Client::Studio => "roblox-studio:",
                 };
-                gio::AppInfo::launch_default_for_uri(scheme, gio::AppLaunchContext::NONE)?;
+                windows_shell::open_uri(scheme)?;
             }
             Ok(())
         })
@@ -220,8 +222,12 @@ pub fn forget_server_history(state: &AppState) {
 }
 
 fn launch_uri(state: &AppState, uri: String) {
-    if let Err(error) = gio::AppInfo::launch_default_for_uri(&uri, gio::AppLaunchContext::NONE) {
-        state.report_error(&format!("{error}"));
+    #[cfg(target_os = "windows")]
+    let opened = windows_shell::open_uri(&uri);
+    #[cfg(target_os = "macos")]
+    let opened = gio::AppInfo::launch_default_for_uri(&uri, gio::AppLaunchContext::NONE);
+    if let Err(error) = opened {
+        state.report_error(&format!("{error:#}"));
     }
 }
 
@@ -302,11 +308,7 @@ pub fn monitor(window: &adw::ApplicationWindow, state: &AppState) {
 fn detect_process() -> anyhow::Result<Option<Client>> {
     #[cfg(target_os = "windows")]
     {
-        use std::os::windows::process::CommandExt;
-        let output = Command::new("tasklist.exe")
-            .args(["/FI", "IMAGENAME eq Roblox*", "/FO", "CSV", "/NH"])
-            .creation_flags(0x08000000)
-            .output()?;
+        let output = crate::process::tasklist("IMAGENAME eq Roblox*")?;
         anyhow::ensure!(output.status.success(), "tasklist failed");
         return Ok(crate::process::client_in_tasklist(
             &String::from_utf8_lossy(&output.stdout),
