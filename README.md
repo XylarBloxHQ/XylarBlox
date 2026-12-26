@@ -21,7 +21,7 @@
 **For the moment, XylarBlox is only available for Ubuntu** (24.04 and 26.04, x86-64).
 
 <a href="https://github.com/Raye-Linux/store">
-  <img src="assets/raye-store-badge.png" alt="Get it on Raye Store" width="220">
+  <img src="assets/raye-store-badge.png" alt="Get it on Raye Store" width="220">  ///// NOT YET
 </a>
 
 You can also download the `.deb` package from [Releases](https://github.com/XylarBloxHQ/XylarBlox/releases/latest) and open it to install it.
