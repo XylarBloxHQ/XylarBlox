@@ -221,6 +221,10 @@ pub fn forget_server_history(state: &AppState) {
     }
 }
 
+pub fn open_link(state: &AppState, link: String) {
+    launch_uri(state, link);
+}
+
 fn launch_uri(state: &AppState, uri: String) {
     #[cfg(target_os = "windows")]
     let opened = windows_shell::open_uri(&uri);

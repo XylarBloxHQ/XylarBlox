@@ -397,6 +397,10 @@ pub fn rejoin_server(state: &AppState, place_id: u64, job_id: &str) {
     );
 }
 
+pub fn open_link(state: &AppState, link: String) {
+    start_playing(state, Destination::Link(link));
+}
+
 pub fn load_regions(state: &AppState) {
     if !ROVALRA_IS_ENABLED || !state.regions().0.is_empty() {
         return;
