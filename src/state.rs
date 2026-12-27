@@ -666,11 +666,51 @@ impl SettingsProblem {
     }
 }
 
-fn keep_copy_of_damaged_settings(path: &Path) -> Option<PathBuf> {
+fn settings_in(contents: Vec<u8>) -> (SavedSettings, Option<SettingsProblem>) {
+    match String::from_utf8(contents) {
+        Ok(contents) => parse_settings(&contents),
+        Err(_) => (SavedSettings::default(), Some(SettingsProblem::Unparsable)),
+    }
+}
+
+fn explanation_of_unopened_settings(
+    path: &Path,
+    error: &std::io::Error,
+    kept_at: Option<&Path>,
+) -> String {
+    let what_happened = format!(
+        "{} couldn't be opened ({error}), so everything starts from the defaults.",
+        path.display()
+    );
+    match kept_at {
+        Some(kept_at) => format!(
+            "{what_happened} The old file is kept at {}.",
+            kept_at.display()
+        ),
+        None => what_happened,
+    }
+}
+
+fn set_aside_unopened_settings(path: &Path) -> Option<PathBuf> {
+    let kept_at = path_for_damaged_settings(path);
+    match fs::rename(path, &kept_at) {
+        Ok(()) => Some(kept_at),
+        Err(error) => {
+            eprintln!("Couldn't set {} aside: {error}", path.display());
+            None
+        }
+    }
+}
+
+fn path_for_damaged_settings(path: &Path) -> PathBuf {
     let seconds = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs());
-    let copy = path.with_extension(format!("toml.damaged-{seconds}"));
+    path.with_extension(format!("toml.damaged-{seconds}"))
+}
+
+fn keep_copy_of_damaged_settings(path: &Path) -> Option<PathBuf> {
+    let copy = path_for_damaged_settings(path);
     match fs::copy(path, &copy) {
         Ok(_) => Some(copy),
         Err(error) => {
@@ -683,7 +723,7 @@ fn keep_copy_of_damaged_settings(path: &Path) -> Option<PathBuf> {
 fn read_saved_settings() -> LoadedSettings {
     let path = settings_path();
 
-    let contents = match fs::read_to_string(&path) {
+    let contents = match fs::read(&path) {
         Ok(contents) => contents,
         Err(error) if error.kind() == ErrorKind::NotFound => {
             return LoadedSettings {
@@ -697,16 +737,17 @@ fn read_saved_settings() -> LoadedSettings {
             return LoadedSettings {
                 settings: SavedSettings::default(),
                 file_existed: true,
-                problem: Some(format!(
-                    "{} couldn't be opened ({error}), so the defaults are in use for now.",
-                    path.display()
+                problem: Some(explanation_of_unopened_settings(
+                    &path,
+                    &error,
+                    set_aside_unopened_settings(&path).as_deref(),
                 )),
                 save_repaired_settings: false,
             };
         }
     };
 
-    let (settings, problem) = parse_settings(&contents);
+    let (settings, problem) = settings_in(contents);
     let kept_copy = problem
         .as_ref()
         .and_then(|_| keep_copy_of_damaged_settings(&path));
@@ -759,6 +800,37 @@ mod tests {
         assert_eq!(settings.runner, "Butter");
         assert!(settings.mangohud);
         assert_eq!(settings.renderer, Renderer::OpenGl);
+    }
+
+    #[test]
+    fn settings_that_are_not_text_count_as_damaged() {
+        let (settings, problem) = settings_in(b"runner = \"\xff\"\n".to_vec());
+        assert!(matches!(problem, Some(SettingsProblem::Unparsable)));
+        assert_eq!(settings.runner, XYLARBLOX_RUNNER);
+    }
+
+    #[test]
+    fn settings_that_cannot_be_opened_are_set_aside_instead_of_overwritten() {
+        let directory =
+            std::env::temp_dir().join(format!("xylarblox-unopened-{}", std::process::id()));
+        fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("config.toml");
+        fs::write(&path, "runner = \"Butter\"\n").unwrap();
+
+        let kept_at = set_aside_unopened_settings(&path).unwrap();
+
+        assert!(!path.exists());
+        assert_eq!(
+            fs::read_to_string(&kept_at).unwrap(),
+            "runner = \"Butter\"\n"
+        );
+        let explanation = explanation_of_unopened_settings(
+            &path,
+            &ErrorKind::PermissionDenied.into(),
+            Some(&kept_at),
+        );
+        assert!(explanation.contains(&kept_at.display().to_string()));
+        fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]
