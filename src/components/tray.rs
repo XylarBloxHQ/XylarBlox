@@ -7,22 +7,32 @@ use gtk::gdk;
 use gtk::glib;
 use gtk::prelude::*;
 use ksni::blocking::{Handle, TrayMethods};
-use ksni::menu::{MenuItem, StandardItem};
+use ksni::menu::{MenuItem, StandardItem, SubMenu};
 
 const BYTES_PER_ARGB_PIXEL: usize = 4;
+const MOST_RECENT_GAMES: usize = 5;
+const PROPERTIES_THAT_DECIDE_RECENT_GAMES: [&str; 1] = ["server-history"];
 
 #[derive(Clone, Copy)]
 pub enum TrayRequest {
     OpenHome,
     OpenSettings,
     PerformPlayAction,
+    JoinGame(u64),
     Quit,
+}
+
+struct RecentGame {
+    place_id: u64,
+    title: String,
 }
 
 struct TrayStatus {
     play_action: PlayAction,
     play_action_is_available: bool,
     description: String,
+    recent_games: Vec<RecentGame>,
+    can_join_games: bool,
 }
 
 impl TrayStatus {
@@ -33,8 +43,27 @@ impl TrayStatus {
             play_action,
             play_action_is_available: play_action.is_available(state),
             description: status_text(state, client),
+            recent_games: recent_games(state),
+            can_join_games: PlayAction::Play(Client::Player).is_available(state),
         }
     }
+}
+
+fn recent_games(state: &AppState) -> Vec<RecentGame> {
+    state
+        .server_history()
+        .0
+        .iter()
+        .take(MOST_RECENT_GAMES)
+        .map(|game| RecentGame {
+            place_id: game.place_id,
+            title: game.title(),
+        })
+        .collect()
+}
+
+fn without_mnemonics(label: &str) -> String {
+    label.replace('_', "__")
 }
 
 struct XylarBloxTray {
@@ -55,6 +84,27 @@ impl XylarBloxTray {
             ..Default::default()
         }
         .into()
+    }
+
+    fn recent_games_menu(&self) -> Option<MenuItem<Self>> {
+        if self.status.recent_games.is_empty() {
+            return None;
+        }
+        let games = self.status.recent_games.iter().map(|game| {
+            Self::menu_item(
+                &without_mnemonics(&game.title),
+                TrayRequest::JoinGame(game.place_id),
+            )
+        });
+        Some(
+            SubMenu {
+                label: "Recent games".to_owned(),
+                enabled: self.status.can_join_games,
+                submenu: games.collect(),
+                ..Default::default()
+            }
+            .into(),
+        )
     }
 }
 
@@ -91,14 +141,16 @@ impl ksni::Tray for XylarBloxTray {
             ..Default::default()
         };
 
-        vec![
-            play_action.into(),
+        let mut menu = vec![play_action.into()];
+        menu.extend(self.recent_games_menu());
+        menu.extend([
             MenuItem::Separator,
             Self::menu_item("Show the launcher", TrayRequest::OpenHome),
             Self::menu_item("Settings", TrayRequest::OpenSettings),
             MenuItem::Separator,
             Self::menu_item("Quit", TrayRequest::Quit),
-        ]
+        ]);
+        menu
     }
 }
 
@@ -159,6 +211,7 @@ fn keep_status_shown(
     let mut properties: Vec<&str> = PROPERTIES_THAT_DECIDE_PLAY_ACTION
         .into_iter()
         .chain(PROPERTIES_THAT_DECIDE_STATUS)
+        .chain(PROPERTIES_THAT_DECIDE_RECENT_GAMES)
         .collect();
     properties.sort_unstable();
     properties.dedup();

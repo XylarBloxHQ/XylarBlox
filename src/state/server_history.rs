@@ -23,6 +23,14 @@ pub struct PlayedGame {
 }
 
 impl PlayedGame {
+    pub fn title(&self) -> String {
+        if self.name.is_empty() {
+            format!("Place {}", self.place_id)
+        } else {
+            self.name.clone()
+        }
+    }
+
     pub fn last_played_at(&self) -> Option<i64> {
         self.servers.first().map(|server| server.joined_at)
     }

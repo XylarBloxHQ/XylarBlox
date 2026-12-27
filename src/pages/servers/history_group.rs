@@ -111,13 +111,8 @@ fn game_row(
     join_availability: &JoinAvailability,
     expanded_games: &Rc<RefCell<HashSet<u64>>>,
 ) -> adw::ExpanderRow {
-    let title = if game.name.is_empty() {
-        format!("Place {}", game.place_id)
-    } else {
-        game.name.clone()
-    };
     let row = adw::ExpanderRow::builder()
-        .title(title)
+        .title(game.title())
         .subtitle(game.last_played_at().map(time_since).unwrap_or_default())
         .use_markup(false)
         .build();

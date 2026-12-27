@@ -11,7 +11,7 @@ use crate::custom_ui::CustomUi;
 use crate::pages::home::home_page;
 use crate::pages::servers::servers_page;
 use crate::pages::settings::settings_page;
-use crate::state::{AppState, LaunchMode};
+use crate::state::{AppState, Client, LaunchMode};
 use crate::utils::show_only_while_roblox_is_selected;
 use adw::{Application, ApplicationWindow, ToolbarView, ViewStack, prelude::*};
 use gtk::glib;
@@ -200,6 +200,10 @@ impl XylarBlox {
                 if action.is_available(&self.state) {
                     action.perform(&self.state);
                 }
+            }
+            TrayRequest::JoinGame(place_id) => {
+                self.state.set_selected_client(Client::Player);
+                backend::join_game(&self.state, place_id);
             }
             TrayRequest::Quit => self.confirm_quit(),
         }
