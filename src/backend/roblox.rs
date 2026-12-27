@@ -1,6 +1,7 @@
 use super::background::Progress;
 use super::download::{
-    download_file, remove_directory_if_present, replace_directory, stop_others_from_writing,
+    download_file, remove_directory_if_present, remove_unfinished_downloads, replace_directory,
+    stop_others_from_writing,
 };
 use super::req_agent::api_agent;
 use super::unpack::unpack_zip;
@@ -150,6 +151,7 @@ pub fn install(client: Client, release: &RobloxRelease, progress: &Progress) -> 
     } else {
         progress.step(format!("Fetching {name} {}", release.version));
     }
+    remove_unfinished_downloads(&paths::downloads_directory());
     download_file(&download_url(&archive_name), &archive, progress)?;
 
     if is_update {
@@ -159,7 +161,9 @@ pub fn install(client: Client, release: &RobloxRelease, progress: &Progress) -> 
     }
     let unpacking = files.directory.join(".unpacking");
     remove_directory_if_present(&unpacking)?;
-    unpack_zip(&archive, &unpacking).with_context(|| format!("Extracting {name} failed"))?;
+    let unpacked = unpack_zip(&archive, &unpacking);
+    let _ = fs::remove_file(&archive);
+    unpacked.with_context(|| format!("Extracting {name} failed"))?;
     stop_others_from_writing(&unpacking)?;
 
     let unpacked_app = unpacking.join(files.app_name);
@@ -177,7 +181,6 @@ pub fn install(client: Client, release: &RobloxRelease, progress: &Progress) -> 
         files.directory.join(INSTALLED_RELEASE_FILE),
         toml::to_string(release)?,
     )?;
-    let _ = fs::remove_file(&archive);
 
     Ok(())
 }

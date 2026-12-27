@@ -1,14 +1,18 @@
 use super::background::Progress;
 use super::req_agent::download_agent;
-use anyhow::Context;
+use anyhow::{Context, bail};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::time::Duration;
 
-// Larger chunk size for better download throughput (1MB)
-const CHUNK_SIZE: usize = 1024 * 1024;
+const CHUNK_SIZE: usize = 64 * 1024;
+const MOST_CHUNKS_WAITING: usize = 32;
+const LONGEST_SILENCE: Duration = Duration::from_secs(60);
+const UNFINISHED_EXTENSION: &str = "partial";
 // Smaller chunk for hashing to reduce memory pressure
 const HASH_CHUNK_SIZE: usize = 64 * 1024;
 
@@ -36,41 +40,100 @@ fn download(
         fs::create_dir_all(directory)?;
     }
 
-    let mut response = download_agent()
-        .get(url)
-        .call()
-        .with_context(|| format!("Downloading {url} failed"))?;
-    let total_size = response
-        .headers()
-        .get("content-length")
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.parse::<u64>().ok())
-        .filter(|&size| size > 0);
+    let unfinished_path = destination.with_extension(UNFINISHED_EXTENSION);
+    let mut download_everything = || -> anyhow::Result<()> {
+        let response = download_agent()
+            .get(url)
+            .call()
+            .with_context(|| format!("Downloading {url} failed"))?;
+        let total_size = response
+            .headers()
+            .get("content-length")
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.parse::<u64>().ok())
+            .filter(|&size| size > 0);
 
-    let unfinished_path = destination.with_extension("partial");
-    let mut file = File::create(&unfinished_path)?;
-    let mut body = response.body_mut().as_reader();
-    let mut chunk = vec![0; CHUNK_SIZE];
-    let mut downloaded_size: u64 = 0;
+        let mut file = File::create(&unfinished_path)?;
+        let mut downloaded_size: u64 = 0;
+        receive(
+            response.into_body().into_reader(),
+            LONGEST_SILENCE,
+            |chunk| {
+                file.write_all(chunk)?;
+                inspect(chunk);
+                downloaded_size += chunk.len() as u64;
+                if let Some(total_size) = total_size {
+                    progress.fraction(downloaded_size as f64 / total_size as f64);
+                }
+                Ok(())
+            },
+        )
+        .with_context(|| format!("{url} stopped downloading partway"))?;
+        file.sync_all()?;
+        Ok(fs::rename(&unfinished_path, destination)?)
+    };
+    let downloaded = download_everything();
+
+    if downloaded.is_err() {
+        let _ = fs::remove_file(&unfinished_path);
+    }
+    downloaded
+}
+
+fn receive(
+    body: impl Read + Send + 'static,
+    longest_silence: Duration,
+    mut take: impl FnMut(&[u8]) -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
+    let (sender, chunks) = mpsc::sync_channel(MOST_CHUNKS_WAITING);
+    std::thread::spawn(move || send_chunks(body, &sender));
 
     loop {
-        let read_size = body
-            .read(&mut chunk)
-            .with_context(|| format!("{url} stopped downloading partway"))?;
-        if read_size == 0 {
-            break;
-        }
-        file.write_all(&chunk[..read_size])?;
-        inspect(&chunk[..read_size]);
-        downloaded_size += read_size as u64;
-        if let Some(total_size) = total_size {
-            progress.fraction(downloaded_size as f64 / total_size as f64);
+        match chunks.recv_timeout(longest_silence) {
+            Ok(chunk) => {
+                let chunk = chunk?;
+                if chunk.is_empty() {
+                    return Ok(());
+                }
+                take(&chunk)?;
+            }
+            Err(RecvTimeoutError::Timeout) => {
+                bail!("Nothing arrived for {} seconds", longest_silence.as_secs())
+            }
+            Err(RecvTimeoutError::Disconnected) => bail!("The connection closed unexpectedly"),
         }
     }
+}
 
-    file.sync_all()?;
-    fs::rename(&unfinished_path, destination)?;
-    Ok(())
+fn send_chunks(mut body: impl Read, sender: &mpsc::SyncSender<std::io::Result<Vec<u8>>>) {
+    loop {
+        let mut chunk = vec![0; CHUNK_SIZE];
+        let read = body.read(&mut chunk).map(|read_size| {
+            chunk.truncate(read_size);
+            chunk
+        });
+        let is_last = read.as_ref().map_or(true, Vec::is_empty);
+        if sender.send(read).is_err() || is_last {
+            return;
+        }
+    }
+}
+
+pub fn remove_unfinished_downloads(directory: &Path) {
+    let unfinished = fs::read_dir(directory)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == UNFINISHED_EXTENSION)
+        });
+    for path in unfinished {
+        if let Err(error) = fs::remove_file(&path) {
+            eprintln!("Couldn't remove {}: {error}", path.display());
+        }
+    }
 }
 
 pub fn checksum_listed_for(checksums: &str, file_name: &str) -> Option<String> {
@@ -155,7 +218,61 @@ pub fn remove_directory_if_present(directory: &Path) -> anyhow::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::checksum_listed_for;
+    use super::*;
+    use std::io;
+    use std::time::Instant;
+
+    struct Silent;
+
+    impl Read for Silent {
+        fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+            std::thread::sleep(Duration::from_secs(5));
+            Ok(0)
+        }
+    }
+
+    struct CutOff;
+
+    impl Read for CutOff {
+        fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+            Err(io::ErrorKind::ConnectionReset.into())
+        }
+    }
+
+    #[test]
+    fn receives_everything_in_order() {
+        let sent: Vec<u8> = (0..CHUNK_SIZE * 40 + 7).map(|index| index as u8).collect();
+        let mut received = Vec::new();
+        receive(io::Cursor::new(sent.clone()), LONGEST_SILENCE, |chunk| {
+            received.extend_from_slice(chunk);
+            Ok(())
+        })
+        .unwrap();
+        assert!(received == sent);
+    }
+
+    #[test]
+    fn gives_up_on_silent_and_broken_connections() {
+        let silence = Duration::from_millis(50);
+        let started = Instant::now();
+        assert!(receive(Silent, silence, |_| Ok(())).is_err());
+        assert!(started.elapsed() < Duration::from_secs(2));
+        assert!(receive(CutOff, silence, |_| Ok(())).is_err());
+    }
+
+    #[test]
+    fn only_unfinished_downloads_are_removed() {
+        let directory =
+            std::env::temp_dir().join(format!("xylarblox-unfinished-{}", std::process::id()));
+        fs::create_dir_all(&directory).unwrap();
+        for name in ["old-RobloxPlayer.partial", "finished.zip"] {
+            fs::write(directory.join(name), "").unwrap();
+        }
+        remove_unfinished_downloads(&directory);
+        assert!(!directory.join("old-RobloxPlayer.partial").exists());
+        assert!(directory.join("finished.zip").exists());
+        fs::remove_dir_all(directory).unwrap();
+    }
 
     #[test]
     fn reads_both_checksum_file_styles() {

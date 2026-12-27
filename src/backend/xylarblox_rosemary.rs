@@ -2,7 +2,8 @@ mod release;
 
 use super::background::{Progress, run_quietly};
 use super::download::{
-    checksum_listed_for, download_file_and_hash, remove_directory_if_present, replace_directory,
+    checksum_listed_for, download_file_and_hash, remove_directory_if_present,
+    remove_unfinished_downloads, replace_directory,
 };
 use super::paths;
 use super::req_agent::get_text;
@@ -158,6 +159,7 @@ fn install_archive(archive: &Archive, progress: &Progress) -> anyhow::Result<()>
 
     let downloaded = paths::downloads_directory().join(archive.name);
     progress.step(format!("Fetching Rosemary {version}"));
+    remove_unfinished_downloads(&paths::downloads_directory());
     let checksum = download_file_and_hash(archive.url, &downloaded, progress)?;
     if checksum != archive.sha256 {
         let _ = fs::remove_file(&downloaded);
@@ -172,9 +174,10 @@ fn install_archive(archive: &Archive, progress: &Progress) -> anyhow::Result<()>
     let unpacking = destination.with_file_name(format!(".{version}.unpacking"));
     remove_directory_if_present(&unpacking)?;
     fs::create_dir_all(&unpacking)?;
-    unpack(&downloaded, &unpacking)?;
-    replace_directory(&unpacking, &destination)?;
+    let unpacked = unpack(&downloaded, &unpacking);
     let _ = fs::remove_file(&downloaded);
+    unpacked?;
+    replace_directory(&unpacking, &destination)?;
 
     Ok(())
 }
