@@ -3,6 +3,7 @@ use crate::components::close_roblox_dialog::confirm_closing_roblox;
 use crate::components::error_dialog::show_errors_from;
 use crate::components::header::bar;
 use crate::components::launch_window::{launch_window, present_unless_launch_finishes_soon};
+use crate::components::logs_dialog::logs_dialog;
 use crate::components::open_link_dialog::ask_before_opening_link;
 use crate::components::play_action::PlayAction;
 use crate::components::tray::{TrayIcon, TrayRequest};
@@ -26,6 +27,15 @@ const PROPERTIES_THAT_DECIDE_STAYING_OPEN: [&str; 5] = [
     "hide-launcher-while-playing",
 ];
 const PROPERTIES_THAT_DECIDE_TRAY_ICON: [&str; 2] = ["run-in-background", "launch-mode"];
+
+const SHORTCUTS: [(&str, &str); 6] = [
+    ("app.show-home", "<Control>1"),
+    ("app.show-servers", "<Control>2"),
+    ("app.show-settings", "<Control>comma"),
+    ("app.show-logs", "<Control>l"),
+    ("app.quit", "<Control>q"),
+    ("window.close", "<Control>w"),
+];
 
 #[derive(Clone, Copy)]
 enum Page {
@@ -72,13 +82,18 @@ impl XylarBlox {
             quits_once_roblox_exits: Cell::new(false),
         });
 
-        let show_settings = gtk::gio::SimpleAction::new("show-settings", None);
-        show_settings.connect_activate(glib::clone!(
-            #[weak]
-            xylarblox,
-            move |_, _| xylarblox.show(Page::Settings)
-        ));
-        app.add_action(&show_settings);
+        xylarblox.add_action("show-home", |xylarblox| xylarblox.show(Page::Home));
+        xylarblox.add_action("show-servers", |xylarblox| {
+            if xylarblox.state.selected_client() == Client::Player {
+                xylarblox.show(Page::Servers);
+            }
+        });
+        xylarblox.add_action("show-settings", |xylarblox| xylarblox.show(Page::Settings));
+        xylarblox.add_action("show-logs", |xylarblox| xylarblox.show_logs());
+        xylarblox.add_action("quit", Self::confirm_quit);
+        for (action, shortcut) in SHORTCUTS {
+            app.set_accels_for_action(action, &[shortcut]);
+        }
 
         xylarblox.window.connect_visible_notify(glib::clone!(
             #[weak]
@@ -129,6 +144,23 @@ impl XylarBlox {
         );
 
         xylarblox
+    }
+
+    fn add_action(self: &Rc<Self>, name: &str, perform: impl Fn(&Rc<Self>) + 'static) {
+        let action = gtk::gio::SimpleAction::new(name, None);
+        action.connect_activate(glib::clone!(
+            #[weak(rename_to = xylarblox)]
+            self,
+            move |_, _| perform(&xylarblox)
+        ));
+        self.app.add_action(&action);
+    }
+
+    fn show_logs(&self) {
+        if self.window.visible_dialog().is_none() {
+            self.window.present();
+            logs_dialog(&self.state).present(Some(&self.window));
+        }
     }
 
     pub fn activate(&self) {
