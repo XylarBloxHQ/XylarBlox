@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::thread::JoinHandle;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 const LATEST_RELEASE_BASE_URLS: [&str; 2] = [
     "https://clientsettingscdn.roblox.com/v2/client-version",
@@ -108,6 +108,21 @@ fn first_answer<T>(
     Err(last_error)
 }
 
+fn latest_release_within(
+    time_limit: Option<Duration>,
+    client: Client,
+) -> anyhow::Result<RobloxRelease> {
+    let started = Instant::now();
+    first_answer(1, Duration::ZERO, |base_url| {
+        let time_left = time_limit.map(|limit| limit.saturating_sub(started.elapsed()));
+        ensure!(
+            time_left != Some(Duration::ZERO),
+            "There was no time left to ask {base_url}"
+        );
+        latest_release_from(base_url, client, time_left)
+    })
+}
+
 fn latest_release_from(
     base_url: &str,
     client: Client,
@@ -181,7 +196,7 @@ pub fn start_update_check(client: Client, installed: Option<&RobloxRelease>) -> 
     let can_start_without_an_answer = installed.is_some();
     UpdateCheck::Running(std::thread::spawn(move || {
         if can_start_without_an_answer {
-            latest_release_from(LATEST_RELEASE_BASE_URLS[0], client, time_limit)
+            latest_release_within(time_limit, client)
         } else {
             latest_release(client)
         }
