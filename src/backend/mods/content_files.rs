@@ -55,7 +55,7 @@ impl ContentFiles {
             return Ok(());
         }
         self.keep_original(relative)?;
-        fs::remove_file(self.content.join(relative))
+        remove_if_present(&self.content.join(relative))
     }
 
     pub fn finish(self) -> io::Result<()> {
@@ -71,6 +71,7 @@ impl ContentFiles {
         self.keep_original(relative)?;
         let target = self.content.join(relative);
         create_parent_directory(&target)?;
+        remove_if_present(&target)?;
         Ok(target)
     }
 
@@ -87,8 +88,26 @@ impl ContentFiles {
         if kept.exists() {
             return Ok(());
         }
-        create_parent_directory(&kept)?;
-        fs::copy(original, kept).map(drop)
+        move_file(&original, &kept)
+    }
+}
+
+fn remove_if_present(file: &Path) -> io::Result<()> {
+    match fs::remove_file(file) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
+}
+
+fn move_file(from: &Path, to: &Path) -> io::Result<()> {
+    create_parent_directory(to)?;
+    match fs::rename(from, to) {
+        Err(error) if error.kind() == io::ErrorKind::CrossesDevices => {
+            remove_if_present(to)?;
+            fs::copy(from, to)?;
+            fs::remove_file(from)
+        }
+        moved => moved,
     }
 }
 
@@ -109,9 +128,7 @@ fn restore_originals(content: &Path, backups: &Path) -> io::Result<()> {
     if originals.is_dir() {
         for kept in files_under(&originals)? {
             if let Ok(relative) = kept.strip_prefix(&originals) {
-                let original = content.join(relative);
-                create_parent_directory(&original)?;
-                fs::copy(&kept, original)?;
+                move_file(&kept, &content.join(relative))?;
             }
         }
     }
@@ -186,6 +203,33 @@ mod tests {
         assert_eq!(
             fs::read(sandbox.content().join("sounds/oof.ogg")).unwrap(),
             b"kept"
+        );
+        assert!(!sandbox.content().join("sounds/new.ogg").exists());
+    }
+
+    #[test]
+    fn read_only_mods_can_be_replaced_and_taken_out_again() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let sandbox = Sandbox::new("read-only");
+        fs::write(sandbox.content().join("sounds/ouch.ogg"), "original").unwrap();
+        let source = sandbox.0.join("mod.ogg");
+        fs::write(&source, "mod").unwrap();
+        fs::set_permissions(&source, fs::Permissions::from_mode(0o444)).unwrap();
+
+        for _ in 0..2 {
+            let mut files = sandbox.open();
+            for relative in ["sounds/ouch.ogg", "sounds/new.ogg"] {
+                files.place_file(Path::new(relative), &source).unwrap();
+                files.place_file(Path::new(relative), &source).unwrap();
+            }
+            files.finish().unwrap();
+        }
+        sandbox.open().finish().unwrap();
+
+        assert_eq!(
+            fs::read(sandbox.content().join("sounds/ouch.ogg")).unwrap(),
+            b"original"
         );
         assert!(!sandbox.content().join("sounds/new.ogg").exists());
     }
