@@ -221,6 +221,10 @@ pub fn forget_server_history(state: &AppState) {
     }
 }
 
+pub fn log_without_secrets(state: &AppState) -> String {
+    state.log()
+}
+
 pub fn open_link(state: &AppState, link: String) {
     launch_uri(state, link);
 }

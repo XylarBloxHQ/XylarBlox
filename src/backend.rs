@@ -499,6 +499,10 @@ pub fn forget_server_history(state: &AppState) {
     server_history::forget_all(state);
 }
 
+pub fn log_without_secrets(state: &AppState) -> String {
+    diagnostics::redact(&state.log())
+}
+
 fn start_playing(state: &AppState, destination: Destination) {
     if state.busy() || state.running() {
         return;

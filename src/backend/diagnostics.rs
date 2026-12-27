@@ -5,7 +5,7 @@ mod system_report;
 use crate::state::{AppState, settings_path};
 use anyhow::Context;
 use archive::Archive;
-use redaction::redact;
+pub use redaction::redact;
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
