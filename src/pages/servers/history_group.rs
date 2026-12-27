@@ -4,12 +4,17 @@ use crate::backend;
 use crate::state::{AppState, JoinedServer, PlayedGame};
 use adw::prelude::*;
 use gtk::glib;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::collections::HashSet;
 use std::rc::Rc;
 
 const UNKNOWN_LOCATION: &str = "Location unknown";
 
-type ShownRows = Rc<RefCell<Vec<gtk::Widget>>>;
+#[derive(Clone, Default)]
+struct ShownHistory {
+    rows: Rc<RefCell<Vec<gtk::Widget>>>,
+    expanded_games: Rc<RefCell<HashSet<u64>>>,
+}
 
 pub fn history_groups(
     state: &AppState,
@@ -34,11 +39,11 @@ pub fn history_groups(
     let forget_group = adw::PreferencesGroup::new();
     forget_group.add(&forget_row);
 
-    let shown_rows = ShownRows::default();
+    let shown = ShownHistory::default();
     show_history(
         &history_group,
         &forget_group,
-        &shown_rows,
+        &shown,
         state,
         join_availability,
     );
@@ -49,13 +54,13 @@ pub fn history_groups(
         #[weak]
         forget_group,
         #[strong]
-        shown_rows,
+        shown,
         #[strong]
         join_availability,
         move |state| show_history(
             &history_group,
             &forget_group,
-            &shown_rows,
+            &shown,
             state,
             &join_availability
         )
@@ -67,11 +72,11 @@ pub fn history_groups(
 fn show_history(
     history_group: &adw::PreferencesGroup,
     forget_group: &adw::PreferencesGroup,
-    shown_rows: &ShownRows,
+    shown: &ShownHistory,
     state: &AppState,
     join_availability: &JoinAvailability,
 ) {
-    for row in shown_rows.borrow_mut().drain(..) {
+    for row in shown.rows.borrow_mut().drain(..) {
         history_group.remove(&row);
     }
 
@@ -82,7 +87,7 @@ fn show_history(
         history
             .0
             .iter()
-            .map(|game| game_row(state, game, join_availability).upcast())
+            .map(|game| game_row(state, game, join_availability, &shown.expanded_games).upcast())
             .collect()
     };
 
@@ -90,7 +95,7 @@ fn show_history(
         history_group.add(row);
     }
     forget_group.set_visible(!history.0.is_empty());
-    shown_rows.replace(rows);
+    shown.rows.replace(rows);
 }
 
 fn nothing_played_row() -> adw::ActionRow {
@@ -104,6 +109,7 @@ fn game_row(
     state: &AppState,
     game: &PlayedGame,
     join_availability: &JoinAvailability,
+    expanded_games: &Rc<RefCell<HashSet<u64>>>,
 ) -> adw::ExpanderRow {
     let title = if game.name.is_empty() {
         format!("Place {}", game.place_id)
@@ -133,9 +139,37 @@ fn game_row(
         row.add_suffix(&rejoin_button);
     }
 
-    for server in &game.servers {
-        row.add_row(&server_row(state, place_id, server, join_availability));
+    let (last_server, earlier_servers) = match game.servers.split_first() {
+        Some((last_server, earlier_servers)) => (Some(last_server), earlier_servers.to_vec()),
+        None => (None, Vec::new()),
+    };
+    if let Some(last_server) = last_server {
+        row.add_row(&server_row(state, place_id, last_server, join_availability));
     }
+    let earlier_servers = Cell::new(Some(earlier_servers));
+    row.connect_expanded_notify(glib::clone!(
+        #[weak]
+        state,
+        #[strong]
+        join_availability,
+        #[strong]
+        expanded_games,
+        move |row| {
+            if !row.is_expanded() {
+                expanded_games.borrow_mut().remove(&place_id);
+                return;
+            }
+            expanded_games.borrow_mut().insert(place_id);
+            let Some(earlier_servers) = earlier_servers.take() else {
+                return;
+            };
+            for server in &earlier_servers {
+                row.add_row(&server_row(&state, place_id, server, &join_availability));
+            }
+        }
+    ));
+    let was_expanded = expanded_games.borrow().contains(&place_id);
+    row.set_expanded(was_expanded);
 
     row
 }
