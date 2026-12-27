@@ -499,6 +499,10 @@ pub fn forget_server_history(state: &AppState) {
     server_history::forget_all(state);
 }
 
+pub fn forget_game(state: &AppState, place_id: u64) {
+    server_history::forget_game(state, place_id);
+}
+
 pub fn log_without_secrets(state: &AppState) -> String {
     diagnostics::redact(&state.log())
 }

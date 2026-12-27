@@ -80,6 +80,16 @@ impl ServerHistory {
         Self(games)
     }
 
+    pub fn without_game(&self, place_id: u64) -> Self {
+        Self(
+            self.0
+                .iter()
+                .filter(|game| game.place_id != place_id)
+                .cloned()
+                .collect(),
+        )
+    }
+
     pub fn has_name_for(&self, place_id: u64) -> bool {
         self.0
             .iter()

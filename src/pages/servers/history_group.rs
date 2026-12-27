@@ -166,11 +166,30 @@ fn game_row(
             for server in &earlier_servers {
                 row.add_row(&server_row(&state, place_id, server, &join_availability));
             }
+            row.add_row(&forget_game_row(&state, place_id));
         }
     ));
     let was_expanded = expanded_games.borrow().contains(&place_id);
     row.set_expanded(was_expanded);
 
+    row
+}
+
+fn forget_game_row(state: &AppState, place_id: u64) -> adw::ActionRow {
+    let forget_button = suffix_button("Forget");
+    forget_button.add_css_class("destructive-action");
+    forget_button.connect_clicked(glib::clone!(
+        #[weak]
+        state,
+        move |_| {
+            glib::idle_add_local_once(move || backend::forget_game(&state, place_id));
+        }
+    ));
+    let row = adw::ActionRow::builder()
+        .title("Forget this game")
+        .subtitle("Takes it and its servers off this list")
+        .build();
+    row.add_suffix(&forget_button);
     row
 }
 

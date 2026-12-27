@@ -214,10 +214,21 @@ pub fn open(state: &AppState, client: Client) {
 }
 
 pub fn forget_server_history(state: &AppState) {
+    save_server_history(state, crate::state::ServerHistory::default());
+}
+
+pub fn forget_game(state: &AppState, place_id: u64) {
+    save_server_history(state, state.server_history().without_game(place_id));
+}
+
+fn save_server_history(state: &AppState, history: crate::state::ServerHistory) {
     let path = glib::user_config_dir().join("xylarblox/server-history.json");
-    match std::fs::write(&path, "[]") {
-        Ok(()) => state.set_server_history(crate::state::ServerHistory::default()),
-        Err(error) => state.report_error(&format!("Could not clear server history: {error}")),
+    let saved = serde_json::to_string_pretty(&history)
+        .map_err(std::io::Error::from)
+        .and_then(|contents| std::fs::write(&path, contents));
+    match saved {
+        Ok(()) => state.set_server_history(history),
+        Err(error) => state.report_error(&format!("Could not change server history: {error}")),
     }
 }
 

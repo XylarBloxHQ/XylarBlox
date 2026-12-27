@@ -52,6 +52,10 @@ pub fn forget_all(state: &AppState) {
     save(state, ServerHistory::default());
 }
 
+pub fn forget_game(state: &AppState, place_id: u64) {
+    save(state, state.server_history().without_game(place_id));
+}
+
 fn remember_join(state: &AppState, place_id: u64, job_id: String, server_address: Option<String>) {
     let location =
         LOCATIONS_OF_PICKED_SERVERS.with_borrow_mut(|locations| locations.remove(&job_id));
