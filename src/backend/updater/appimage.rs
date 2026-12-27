@@ -17,7 +17,7 @@ pub fn replace(
         .parent()
         .context("The AppImage's folder couldn't be determined")?;
     ensure!(
-        is_writable(directory),
+        can_create_files_in(directory),
         "{} is read-only for you. Put the AppImage somewhere you can write, or get the new one from the releases page.",
         directory.display()
     );
@@ -69,10 +69,9 @@ fn staged_path(running_appimage: &Path) -> PathBuf {
     running_appimage.with_file_name(format!(".{name}.update"))
 }
 
-fn is_writable(dir: &Path) -> bool {
-    dir.metadata()
-        .map(|m| !m.permissions().readonly())
-        .unwrap_or(false)
+fn can_create_files_in(directory: &Path) -> bool {
+    let probe = directory.join(format!(".xylarblox-{}.probe", std::process::id()));
+    fs::File::create_new(&probe).is_ok() && fs::remove_file(&probe).is_ok()
 }
 
 #[cfg(test)]
@@ -148,6 +147,15 @@ mod tests {
         );
         assert!(verify_and_install(&staged, &running, "XylarBlox-v1-x86_64.AppImage", "").is_err());
         assert_eq!(fs::read(&running).unwrap(), b"old");
+    }
+
+    #[test]
+    fn notices_folders_that_cannot_hold_an_update() {
+        let sandbox = Sandbox::new("update-folder");
+        assert!(can_create_files_in(&sandbox.0));
+        assert_eq!(fs::read_dir(&sandbox.0).unwrap().count(), 0);
+        assert!(!can_create_files_in(&sandbox.0.join("missing")));
+        assert!(!can_create_files_in(Path::new("/proc")));
     }
 
     #[test]
