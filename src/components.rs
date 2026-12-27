@@ -1,4 +1,6 @@
 #[cfg(target_os = "linux")]
+pub mod cancel_button;
+#[cfg(target_os = "linux")]
 pub mod close_roblox_dialog;
 #[cfg(target_os = "linux")]
 pub mod command_dialog;

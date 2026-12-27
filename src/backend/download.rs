@@ -7,10 +7,11 @@ use std::io::{Read, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const CHUNK_SIZE: usize = 64 * 1024;
 const MOST_CHUNKS_WAITING: usize = 32;
+const CHECK_FOR_CANCELLING_EVERY: Duration = Duration::from_millis(200);
 const LONGEST_SILENCE: Duration = Duration::from_secs(60);
 const UNFINISHED_EXTENSION: &str = "partial";
 // Smaller chunk for hashing to reduce memory pressure
@@ -41,7 +42,7 @@ fn download(
     }
 
     let unfinished_path = destination.with_extension(UNFINISHED_EXTENSION);
-    let mut download_everything = || -> anyhow::Result<()> {
+    let downloaded = progress.while_cancellable(|| {
         let response = download_agent()
             .get(url)
             .call()
@@ -58,6 +59,7 @@ fn download(
         receive(
             response.into_body().into_reader(),
             LONGEST_SILENCE,
+            || progress.ensure_not_cancelled(),
             |chunk| {
                 file.write_all(chunk)?;
                 inspect(chunk);
@@ -71,8 +73,7 @@ fn download(
         .with_context(|| format!("{url} stopped downloading partway"))?;
         file.sync_all()?;
         Ok(fs::rename(&unfinished_path, destination)?)
-    };
-    let downloaded = download_everything();
+    });
 
     if downloaded.is_err() {
         let _ = fs::remove_file(&unfinished_path);
@@ -83,20 +84,25 @@ fn download(
 fn receive(
     body: impl Read + Send + 'static,
     longest_silence: Duration,
+    ensure_wanted: impl Fn() -> anyhow::Result<()>,
     mut take: impl FnMut(&[u8]) -> anyhow::Result<()>,
 ) -> anyhow::Result<()> {
     let (sender, chunks) = mpsc::sync_channel(MOST_CHUNKS_WAITING);
     std::thread::spawn(move || send_chunks(body, &sender));
 
+    let mut last_heard = Instant::now();
     loop {
-        match chunks.recv_timeout(longest_silence) {
+        ensure_wanted()?;
+        match chunks.recv_timeout(CHECK_FOR_CANCELLING_EVERY.min(longest_silence)) {
             Ok(chunk) => {
                 let chunk = chunk?;
                 if chunk.is_empty() {
                     return Ok(());
                 }
                 take(&chunk)?;
+                last_heard = Instant::now();
             }
+            Err(RecvTimeoutError::Timeout) if last_heard.elapsed() < longest_silence => {}
             Err(RecvTimeoutError::Timeout) => {
                 bail!("Nothing arrived for {} seconds", longest_silence.as_secs())
             }
@@ -219,8 +225,10 @@ pub fn remove_directory_if_present(directory: &Path) -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::backend::background::Cancelled;
+    use anyhow::ensure;
+    use std::cell::Cell;
     use std::io;
-    use std::time::Instant;
 
     struct Silent;
 
@@ -243,10 +251,15 @@ mod tests {
     fn receives_everything_in_order() {
         let sent: Vec<u8> = (0..CHUNK_SIZE * 40 + 7).map(|index| index as u8).collect();
         let mut received = Vec::new();
-        receive(io::Cursor::new(sent.clone()), LONGEST_SILENCE, |chunk| {
-            received.extend_from_slice(chunk);
-            Ok(())
-        })
+        receive(
+            io::Cursor::new(sent.clone()),
+            LONGEST_SILENCE,
+            || Ok(()),
+            |chunk| {
+                received.extend_from_slice(chunk);
+                Ok(())
+            },
+        )
         .unwrap();
         assert!(received == sent);
     }
@@ -255,9 +268,30 @@ mod tests {
     fn gives_up_on_silent_and_broken_connections() {
         let silence = Duration::from_millis(50);
         let started = Instant::now();
-        assert!(receive(Silent, silence, |_| Ok(())).is_err());
+        assert!(receive(Silent, silence, || Ok(()), |_| Ok(())).is_err());
         assert!(started.elapsed() < Duration::from_secs(2));
-        assert!(receive(CutOff, silence, |_| Ok(())).is_err());
+        assert!(receive(CutOff, silence, || Ok(()), |_| Ok(())).is_err());
+    }
+
+    #[test]
+    fn cancelling_stops_a_download_even_while_nothing_arrives() {
+        let checks = Cell::new(0);
+        let started = Instant::now();
+        let error = receive(
+            Silent,
+            LONGEST_SILENCE,
+            || {
+                checks.set(checks.get() + 1);
+                ensure!(checks.get() < 3, Cancelled);
+                Ok(())
+            },
+            |_| Ok(()),
+        )
+        .context("a download")
+        .context("an installation")
+        .unwrap_err();
+        assert!(error.is::<Cancelled>());
+        assert!(started.elapsed() < Duration::from_secs(2));
     }
 
     #[test]

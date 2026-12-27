@@ -1,3 +1,4 @@
+use super::cancel_button::cancel_button;
 use super::icon::{app_icon, show_client};
 use super::roblox_status::{PROPERTIES_THAT_DECIDE_STATUS, status_text};
 use crate::state::AppState;
@@ -131,6 +132,7 @@ pub fn launch_window(app: &adw::Application, state: &AppState) -> adw::Applicati
     content.append(&progress.title);
     content.append(&progress.status);
     content.append(&progress.progress_bar);
+    content.append(&cancel_button(state));
 
     let toolbar_view = adw::ToolbarView::new();
     toolbar_view.set_content(Some(&content));

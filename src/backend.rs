@@ -66,6 +66,7 @@ mod web_window;
 mod windows_performance;
 mod xylarblox_rosemary;
 
+pub use background::cancel_task;
 pub use blocked_hosts::hosts_in as blockable_hosts_in;
 pub use butter_access::missing as missing_butter_access;
 pub use captures::newest as newest_captures;
@@ -520,6 +521,7 @@ fn start_playing(state: &AppState, destination: Destination) {
                 xylarblox_rosemary::install(progress)?;
             }
             update_xylarblox_rosemary_before_launch(&runner, progress);
+            progress.ensure_not_cancelled()?;
             let runner = runner.with_current_executable();
             let rosemary = runner.executable.clone();
 
@@ -528,7 +530,9 @@ fn start_playing(state: &AppState, destination: Destination) {
             progress.step("Putting mods in place");
             mods::prepare(&mod_settings)?;
             let vr_session = vr_settings.map(|settings| vr::prepare(settings, &rosemary));
-            Ok((destination.resolve(progress), vr_session, runner))
+            let launch = destination.resolve(progress);
+            progress.ensure_not_cancelled()?;
+            Ok((launch, vr_session, runner))
         },
         move |state, (launch, vr_session, runner)| {
             refresh(state);
@@ -564,6 +568,7 @@ pub fn open_studio(state: &AppState, target: StudioTarget) {
                 xylarblox_rosemary::install(progress)?;
             }
             update_xylarblox_rosemary_before_launch(&runner, progress);
+            progress.ensure_not_cancelled()?;
             let runner = runner.with_current_executable();
             update_darwin_base_before_launch(
                 &runner.executable,
@@ -571,6 +576,7 @@ pub fn open_studio(state: &AppState, target: StudioTarget) {
                 progress,
             );
             roblox::install_or_update(Client::Studio, installed.as_ref(), update_check, progress)?;
+            progress.ensure_not_cancelled()?;
             Ok(runner)
         },
         move |state, runner| {

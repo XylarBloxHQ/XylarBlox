@@ -294,6 +294,7 @@ mod imp {
             selected_client: Client = Client::default(),
             running_client: Client = Client::default(),
             busy: bool,
+            task_can_be_cancelled: bool,
             task_description: String,
             task_progress: f64,
             error_message: String,

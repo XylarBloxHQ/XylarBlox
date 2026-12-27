@@ -2,6 +2,8 @@ use super::logs_button::logs_button;
 use super::play_button::play_button;
 use super::playtime_label::playtime_label;
 use super::status_label::status_label;
+#[cfg(target_os = "linux")]
+use crate::components::cancel_button::cancel_button;
 use crate::components::icon::app_icon;
 use crate::state::{AppState, Client};
 use adw::prelude::*;
@@ -36,6 +38,8 @@ pub fn client_page(state: &AppState, client: Client) -> gtk::Widget {
     }
     content.append(&logs_button);
     content.append(&play_button);
+    #[cfg(target_os = "linux")]
+    content.append(&cancel_button(state));
 
     content.upcast()
 }
