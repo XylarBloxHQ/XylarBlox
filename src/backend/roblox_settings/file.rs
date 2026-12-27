@@ -124,6 +124,7 @@ fn replace_contents(file: &Path, contents: &str) -> std::io::Result<()> {
     let target = file.canonicalize()?;
     let unfinished = target.with_extension(UNFINISHED_EXTENSION);
     let permissions = fs::metadata(&target)?.permissions();
+    remove_if_present(&unfinished)?;
     let temporary = File::create_new(&unfinished)?;
     let written = write_synced(temporary, contents, permissions)
         .and_then(|()| fs::rename(&unfinished, &target));
@@ -131,6 +132,13 @@ fn replace_contents(file: &Path, contents: &str) -> std::io::Result<()> {
         let _ = fs::remove_file(&unfinished);
     }
     written
+}
+
+fn remove_if_present(file: &Path) -> std::io::Result<()> {
+    match fs::remove_file(file) {
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
 }
 
 fn write_synced(
@@ -280,6 +288,21 @@ mod tests {
         assert_eq!(
             fs::metadata(&file).unwrap().permissions().mode() & 0o777,
             0o600
+        );
+        assert_eq!(fs::read_dir(file.parent().unwrap()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn a_save_that_was_cut_off_does_not_block_the_next_one() {
+        let prefix = TemporaryPrefix::new("cut-off");
+        let file = prefix.add("someone", "GlobalBasicSettings_13.xml");
+        fs::write(file.with_extension(UNFINISHED_EXTENSION), "<roblox").unwrap();
+
+        save(&file, FRAME_RATE, SettingValue::Integer(144)).unwrap();
+
+        assert_eq!(
+            fs::read_to_string(&file).unwrap(),
+            FIXTURE.replace(">75<", ">144<")
         );
         assert_eq!(fs::read_dir(file.parent().unwrap()).unwrap().count(), 1);
     }
