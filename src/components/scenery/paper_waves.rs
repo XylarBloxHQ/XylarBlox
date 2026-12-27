@@ -22,7 +22,11 @@ struct EdgePoint {
 fn edge_height(layer: usize, along: f32, seconds: f32) -> f32 {
     let layer = layer as f32;
     let sway = seconds * (0.16 + 0.025 * layer);
-    let direction = if layer as usize % 2 == 0 { 1.0 } else { -1.0 };
+    let direction = if (layer as usize).is_multiple_of(2) {
+        1.0
+    } else {
+        -1.0
+    };
     17.0 * (along / 27.0 + layer * 2.1 + sway * direction).sin()
         + 15.0 * (along / 49.0 + layer * 4.7 - sway * 0.8).sin()
         + 13.0 * (along / 93.0 + layer * 1.3 + sway * 0.6).sin()
