@@ -23,19 +23,29 @@ const EXIT_STATUS_FILE: &str = "xylarblox-gamescope-status";
 const BACKEND_OPTION: &str = "--backend";
 const BACKEND_THAT_TEARS_BUT_HAS_TOUCHPADS_AND_VULKAN_LAYERS: &str = "sdl";
 const SUCCESS: &str = "0";
-const RUN_THEN_LET_GAMESCOPE_CLOSE: &str = r#"status_file=$1
+macro_rules! run_and_save_how_roblox_ended {
+    () => {
+        r#"status_file=$1
 shift
+parent_of_reaper() { sed -n 's/^PPid:[[:space:]]*//p' "/proc/$PPID/status"; }
+gamescope=$(parent_of_reaper)
+trap 'asked_to_close=yes' TERM
 "$@"
 status=$?
+if [ "$asked_to_close" ] && [ "$(parent_of_reaper)" = "$gamescope" ]; then
+    status=0
+fi
 echo "$status" > "$status_file"
-"$0" server --stop > /dev/null 2>&1
-exit "$status""#;
-const RUN_AND_SAVE_EXIT_STATUS: &str = r#"status_file=$1
-shift
-"$@"
-status=$?
-echo "$status" > "$status_file"
-exit "$status""#;
+"#
+    };
+}
+const RUN_THEN_LET_GAMESCOPE_CLOSE: &str = concat!(
+    run_and_save_how_roblox_ended!(),
+    r#""$0" server --stop > /dev/null 2>&1
+exit "$status""#
+);
+const RUN_AND_SAVE_EXIT_STATUS: &str =
+    concat!(run_and_save_how_roblox_ended!(), r#"exit "$status""#);
 const PRELOAD_VARIABLE: &str = "LD_PRELOAD";
 const PERFORMANCE_OVERLAY: &str = "mangoapp";
 
@@ -235,8 +245,13 @@ pub fn refresh_rate(state: &AppState) -> Option<u32> {
     }
 }
 
-pub fn roblox_failed() -> bool {
-    fs::read_to_string(exit_status_file()).is_ok_and(|status| status.trim() != SUCCESS)
+pub fn roblox_exited_cleanly(gamescope_exited_cleanly: bool) -> bool {
+    exited_cleanly(&exit_status_file(), gamescope_exited_cleanly)
+}
+
+fn exited_cleanly(status_file: &Path, gamescope_exited_cleanly: bool) -> bool {
+    fs::read_to_string(status_file)
+        .map_or(gamescope_exited_cleanly, |status| status.trim() == SUCCESS)
 }
 
 fn options(state: &AppState, screen: Option<Screen>) -> anyhow::Result<Vec<String>> {
@@ -366,6 +381,7 @@ mod tests {
     use crate::state::{GamescopeWindow, Upscaler};
     use std::os::unix::fs::PermissionsExt;
     use std::process::Command;
+    use std::time::Duration;
 
     const FULL_HD: Screen = Screen {
         width: 1920,
@@ -557,5 +573,61 @@ mod tests {
         assert_eq!(fs::read_to_string(&status_file).unwrap().trim(), "3");
         assert!(folder.join("stopped").exists());
         fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn only_robloxs_own_end_counts_once_it_is_known() {
+        let status_file =
+            std::env::temp_dir().join(format!("xylarblox-gs-end-{}", std::process::id()));
+        let _ = fs::remove_file(&status_file);
+        assert!(exited_cleanly(&status_file, true));
+        assert!(!exited_cleanly(&status_file, false));
+        fs::write(&status_file, "0\n").unwrap();
+        assert!(exited_cleanly(&status_file, false));
+        fs::write(&status_file, "139\n").unwrap();
+        assert!(!exited_cleanly(&status_file, true));
+        fs::remove_file(&status_file).unwrap();
+    }
+
+    fn status_when_the_window_closes(name: &str, gamescope_survives: bool) -> String {
+        const GAMESCOPE: &str = r#"sh -c '
+"$@" &
+game=$!
+until [ -s "$STARTED" ]; do sleep 0.01; done
+"$SURVIVES" || { kill -KILL $PPID; sleep 0.2; }
+kill -TERM $game
+read child < "$STARTED"
+kill -TERM $child
+wait
+' reaper "$@" &
+wait"#;
+        let folder = std::env::temp_dir().join(format!("xylarblox-{name}-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let [status_file, started] = ["status", "started"].map(|file| folder.join(file));
+        Command::new("sh")
+            .args(["-c", GAMESCOPE, "gamescope"])
+            .args(["sh", "-c", RUN_AND_SAVE_EXIT_STATUS, "sh"])
+            .arg(&status_file)
+            .args(["sh", "-c", r#"echo $$ > "$STARTED"; exec sleep 10"#])
+            .env("STARTED", &started)
+            .env("SURVIVES", gamescope_survives.to_string())
+            .status()
+            .unwrap();
+        let status = (0..500)
+            .find_map(|_| {
+                std::thread::sleep(Duration::from_millis(10));
+                fs::read_to_string(&status_file)
+                    .ok()
+                    .filter(|status| status.ends_with('\n'))
+            })
+            .unwrap();
+        fs::remove_dir_all(&folder).unwrap();
+        status.trim().to_owned()
+    }
+
+    #[test]
+    fn closing_the_window_is_no_crash_but_losing_gamescope_is() {
+        assert_eq!(status_when_the_window_closes("gs-closed", true), SUCCESS);
+        assert_ne!(status_when_the_window_closes("gs-lost", false), SUCCESS);
     }
 }

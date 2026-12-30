@@ -398,8 +398,12 @@ fn start_process(
     let (exit_sender, exit_receiver) = async_channel::bounded(1);
     std::thread::spawn(move || {
         let report = super::session_report::wait(&mut child, started_at, measure);
-        let exited_cleanly = report.status.is_some_and(|status| status.success())
-            && !(inside_gamescope && gamescope::roblox_failed());
+        let process_exited_cleanly = report.status.is_some_and(|status| status.success());
+        let exited_cleanly = if inside_gamescope {
+            gamescope::roblox_exited_cleanly(process_exited_cleanly)
+        } else {
+            process_exited_cleanly
+        };
         drop(web_window);
         roblox_exited.store(true, Ordering::Release);
         let _ = exit_sender.send_blocking((exited_cleanly, report));
