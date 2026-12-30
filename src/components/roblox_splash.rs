@@ -102,7 +102,13 @@ fn show_splash(app: &adw::Application) -> gtk::Window {
     animation.connect_done(glib::clone!(
         #[weak]
         window,
-        move |_| window.destroy()
+        move |_| {
+            glib::idle_add_local_once(glib::clone!(
+                #[weak]
+                window,
+                move || window.destroy()
+            ));
+        }
     ));
     animation.play();
     window
