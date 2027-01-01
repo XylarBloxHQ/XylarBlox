@@ -189,7 +189,7 @@ pub fn open_studio(state: &AppState, target: StudioTarget) {
 }
 
 fn start(state: &AppState, client: Client, arguments: Vec<OsString>) {
-    if state.busy() || state.running() {
+    if state.busy() || state.is_running(client) {
         return;
     }
     if !state.is_installed(client) {

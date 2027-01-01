@@ -394,7 +394,8 @@ mod imp {
             android_update_ready: bool,
             studio_version: String,
             selected_client: Client = Client::default(),
-            running_client: Client = Client::default(),
+            launch_problem_client: Client = Client::default(),
+            launch_problem_after_opening: bool,
             accounts_playing_beside: Vec<String>,
             next_account: String,
             busy: bool,
@@ -403,15 +404,19 @@ mod imp {
             task_progress: f64,
             error_message: String,
             launch_problem: String,
-            running: bool,
-            roblox_graphics_started: bool,
+            player_running: bool,
+            studio_running: bool,
+            player_graphics_started: bool,
+            studio_graphics_started: bool,
             current_place: u64,
-            stopping: bool,
+            player_stopping: bool,
+            studio_stopping: bool,
             roblox_installed: bool,
             studio_installed: bool,
             rosemary_installed: bool,
         }
         read_only {
+            running: bool,
             can_play: bool,
             can_open_studio: bool,
         }
@@ -648,15 +653,57 @@ impl AppState {
     }
 
     pub fn is_running(&self, client: Client) -> bool {
-        self.running() && self.running_client() == client
+        match client {
+            Client::Player => self.player_running(),
+            Client::Studio => self.studio_running(),
+        }
     }
 
-    pub fn current_client(&self) -> Client {
-        if self.running() {
-            self.running_client()
-        } else {
-            self.selected_client()
+    pub fn is_stopping(&self, client: Client) -> bool {
+        match client {
+            Client::Player => self.player_stopping(),
+            Client::Studio => self.studio_stopping(),
         }
+    }
+
+    pub fn has_graphics_started(&self, client: Client) -> bool {
+        match client {
+            Client::Player => self.player_graphics_started(),
+            Client::Studio => self.studio_graphics_started(),
+        }
+    }
+
+    pub fn set_client_running(&self, client: Client, running: bool) {
+        match client {
+            Client::Player => self.set_player_running(running),
+            Client::Studio => self.set_studio_running(running),
+        }
+        self.imp()
+            .running
+            .replace(self.player_running() || self.studio_running());
+        self.notify_running();
+    }
+
+    pub fn set_client_stopping(&self, client: Client, stopping: bool) {
+        match client {
+            Client::Player => self.set_player_stopping(stopping),
+            Client::Studio => self.set_studio_stopping(stopping),
+        }
+    }
+
+    pub fn set_client_graphics_started(&self, client: Client, started: bool) {
+        match client {
+            Client::Player => self.set_player_graphics_started(started),
+            Client::Studio => self.set_studio_graphics_started(started),
+        }
+    }
+
+    pub fn opening_client(&self) -> Option<Client> {
+        Client::ALL.into_iter().find(|&client| {
+            self.is_running(client)
+                && !self.has_graphics_started(client)
+                && !self.is_stopping(client)
+        })
     }
 
     fn update_can_play(&self) {

@@ -35,22 +35,16 @@ thread_local! {
 
 struct Watch {
     tuning: ProcessTuning,
-    expected: Option<Expected>,
-    process_id: Option<u32>,
-}
-
-#[derive(Clone, Copy)]
-struct Expected {
-    client: Client,
-    since: Instant,
+    expected_since: [Option<Instant>; 2],
+    process_ids: [Option<u32>; 2],
 }
 
 impl Watch {
     const fn new() -> Self {
         Self {
             tuning: ProcessTuning::UNTOUCHED,
-            expected: None,
-            process_id: None,
+            expected_since: [None; 2],
+            process_ids: [None; 2],
         }
     }
 }
@@ -61,8 +55,12 @@ fn watch() -> MutexGuard<'static, Watch> {
 
 enum Event {
     Opened(Client),
-    LogFound(File, Arc<AtomicBool>),
-    Closed { crashed: bool, has_exited: bool },
+    LogFound(Client, File, Arc<AtomicBool>),
+    Closed {
+        client: Client,
+        crashed: bool,
+        has_exited: bool,
+    },
     NeverOpened(Client),
     InstallationsChanged,
     TuningFailed(String),
@@ -82,7 +80,10 @@ pub fn initialize(state: &AppState) {
     give_back_power_plan(state);
 
     let (events, received_events) = async_channel::unbounded();
-    std::thread::spawn(move || Watcher::new(events).run());
+    for client in Client::ALL {
+        let events = events.clone();
+        std::thread::spawn(move || Watcher::new(client, events).run());
+    }
     glib::spawn_future_local(glib::clone!(
         #[strong]
         state,
@@ -106,13 +107,9 @@ pub fn initialize(state: &AppState) {
 }
 
 pub fn expect(state: &AppState, client: Client) {
-    watch().expected = Some(Expected {
-        client,
-        since: Instant::now(),
-    });
-    state.set_roblox_graphics_started(false);
-    state.set_running_client(client);
-    state.set_running(true);
+    watch().expected_since[client as usize] = Some(Instant::now());
+    state.set_client_graphics_started(client, false);
+    state.set_client_running(client, true);
 }
 
 pub fn priority_at_start() -> PriorityClass {
@@ -122,6 +119,10 @@ pub fn priority_at_start() -> PriorityClass {
 pub fn leave(state: &AppState) {
     count_playtime(state);
     give_back_power_plan(state);
+}
+
+fn client_process(client: Client) -> Option<u32> {
+    watch().process_ids[client as usize]
 }
 
 fn hold_fastest_power_plan(state: &AppState) {
@@ -140,22 +141,22 @@ fn give_back_power_plan(state: &AppState) {
     }
 }
 
-pub fn stop(state: &AppState) {
-    if !state.running() || state.stopping() {
+pub fn stop(state: &AppState, client: Client) {
+    if !state.is_running(client) || state.is_stopping(client) {
         return;
     }
-    let Some(process_id) = watch().process_id else {
+    let Some(process_id) = client_process(client) else {
         return;
     };
-    state.set_stopping(true);
+    state.set_client_stopping(client, true);
     process::ask_to_close(process_id);
     let state = state.clone();
     glib::timeout_add_local_once(FORCE_STOP_DELAY, move || {
-        if watch().process_id != Some(process_id) {
+        if client_process(client) != Some(process_id) {
             return;
         }
         if let Err(error) = process::end(process_id) {
-            state.set_stopping(false);
+            state.set_client_stopping(client, false);
             state.report_error(&format!("Roblox didn't close: {error}"));
         }
     });
@@ -164,20 +165,29 @@ pub fn stop(state: &AppState) {
 fn handle(state: &AppState, event: Event) {
     match event {
         Event::Opened(client) => {
-            state.set_running_client(client);
-            state.set_running(true);
-            state.set_roblox_graphics_started(true);
-            COUNTED_UNTIL.set((client == Client::Player).then(Instant::now));
+            state.set_client_running(client, true);
+            state.set_client_graphics_started(client, true);
+            if client == Client::Player {
+                COUNTED_UNTIL.set(Some(Instant::now()));
+            }
             process::make_room_for_roblox(true);
             hold_fastest_power_plan(state);
         }
-        Event::LogFound(log, writer_finished) => live_log::follow(state, log, writer_finished),
+        Event::LogFound(client, log, writer_finished) => {
+            live_log::follow(state, client, log, writer_finished)
+        }
         Event::Closed {
+            client,
             crashed,
             has_exited,
-        } => finish(state, crashed && !state.stopping(), has_exited),
+        } => finish(
+            state,
+            client,
+            crashed && !state.is_stopping(client),
+            has_exited,
+        ),
         Event::NeverOpened(client) => {
-            stop_showing_as_running(state);
+            stop_showing_as_running(state, client);
             state.report_error(&format!(
                 "{} didn't open. Start it once from the Windows Start menu to see what it says.",
                 client.name()
@@ -195,11 +205,17 @@ fn handle(state: &AppState, event: Event) {
     }
 }
 
-fn finish(state: &AppState, crashed: bool, has_exited: bool) {
-    leave(state);
-    COUNTED_UNTIL.set(None);
-    process::make_room_for_roblox(false);
-    if state.running_client() == Client::Player {
+fn finish(state: &AppState, client: Client, crashed: bool, has_exited: bool) {
+    count_playtime(state);
+    if !Client::ALL
+        .into_iter()
+        .any(|other| other != client && state.is_running(other))
+    {
+        give_back_power_plan(state);
+        process::make_room_for_roblox(false);
+    }
+    if client == Client::Player {
+        COUNTED_UNTIL.set(None);
         let set_aside = mods::finish_session(crashed);
         if !set_aside.is_empty() {
             state.report_error(&format!(
@@ -211,15 +227,15 @@ fn finish(state: &AppState, crashed: bool, has_exited: bool) {
             clear_traces(state);
         }
     }
-    stop_showing_as_running(state);
+    stop_showing_as_running(state, client);
     super::refresh(state);
     tuning::apply_quietly(state);
 }
 
-fn stop_showing_as_running(state: &AppState) {
-    state.set_stopping(false);
-    state.set_running(false);
-    state.set_roblox_graphics_started(false);
+fn stop_showing_as_running(state: &AppState, client: Client) {
+    state.set_client_stopping(client, false);
+    state.set_client_running(client, false);
+    state.set_client_graphics_started(client, false);
 }
 
 fn clear_traces(state: &AppState) {
@@ -243,6 +259,7 @@ fn count_playtime(state: &AppState) {
 }
 
 struct Watcher {
+    client: Client,
     events: Events,
     installations: [Option<PathBuf>; 2],
     looked_for_installations_at: Instant,
@@ -250,8 +267,9 @@ struct Watcher {
 }
 
 impl Watcher {
-    fn new(events: Events) -> Self {
+    fn new(client: Client, events: Events) -> Self {
         Self {
+            client,
             events,
             installations: Client::ALL.map(roblox::executable),
             looked_for_installations_at: Instant::now(),
@@ -261,11 +279,13 @@ impl Watcher {
 
     fn run(mut self) {
         loop {
-            match self.open_client() {
-                Some((client, process_id)) => self.follow(client, process_id),
+            match self.open_process() {
+                Some(process_id) => self.follow(process_id),
                 None => {
                     self.give_up_on_a_client_that_never_opened();
-                    self.look_for_installations();
+                    if self.client == Client::Player {
+                        self.look_for_installations();
+                    }
                     std::thread::sleep(LOOK_FOR_ROBLOX_EVERY);
                 }
             }
@@ -279,37 +299,33 @@ impl Watcher {
         let _ = self.events.send_blocking(event);
     }
 
-    fn open_client(&mut self) -> Option<(Client, u32)> {
+    fn open_process(&mut self) -> Option<u32> {
         let running = process::running_clients().ok()?;
-        let expected = watch().expected.map(|expected| expected.client);
-        let mut open: Vec<_> = running
+        running
             .into_iter()
-            .filter(|running| {
+            .filter(|running| running.client == self.client)
+            .find(|running| {
                 let is_open = process::has_visible_window(running.process_id);
-                if !is_open && running.client == Client::Player {
+                if !is_open && self.client == Client::Player {
                     self.log_in_background = newest_log(running.process_id, Client::Player)
                         .and_then(|log| Some((log.clone(), log.metadata().ok()?.len())));
                 }
                 is_open
             })
-            .collect();
-        open.sort_by_key(|running| Some(running.client) != expected);
-        open.first()
-            .map(|running| (running.client, running.process_id))
+            .map(|running| running.process_id)
     }
 
     fn give_up_on_a_client_that_never_opened(&self) {
         let mut watch = watch();
-        let Some(expected) = &mut watch.expected else {
+        let Some(expected_since) = &mut watch.expected_since[self.client as usize] else {
             return;
         };
         if process::installer_is_running() {
-            expected.since = Instant::now();
-        } else if expected.since.elapsed() > PATIENCE_FOR_THE_FIRST_WINDOW {
-            let client = expected.client;
-            watch.expected = None;
+            *expected_since = Instant::now();
+        } else if expected_since.elapsed() > PATIENCE_FOR_THE_FIRST_WINDOW {
+            watch.expected_since[self.client as usize] = None;
             drop(watch);
-            self.send(Event::NeverOpened(client));
+            self.send(Event::NeverOpened(self.client));
         }
     }
 
@@ -325,15 +341,16 @@ impl Watcher {
         }
     }
 
-    fn follow(&mut self, client: Client, process_id: u32) {
+    fn follow(&mut self, process_id: u32) {
+        let client = self.client;
         let Some(mut process) = RobloxProcess::open(process_id) else {
             std::thread::sleep(LOOK_FOR_ROBLOX_EVERY);
             return;
         };
         {
             let mut watch = watch();
-            watch.expected = None;
-            watch.process_id = Some(process_id);
+            watch.expected_since[client as usize] = None;
+            watch.process_ids[client as usize] = Some(process_id);
         }
         self.send(Event::Opened(client));
 
@@ -343,7 +360,7 @@ impl Watcher {
         let mut hidden_checks = 0;
         let exit_code = loop {
             if !log_is_followed && let Some(log) = self.open_log(&process, client) {
-                self.send(Event::LogFound(log, log_finished.clone()));
+                self.send(Event::LogFound(client, log, log_finished.clone()));
                 log_is_followed = true;
             }
             if client == Client::Player {
@@ -370,8 +387,9 @@ impl Watcher {
 
         log_finished.store(true, Ordering::Release);
         self.log_in_background = None;
-        watch().process_id = None;
+        watch().process_ids[client as usize] = None;
         self.send(Event::Closed {
+            client,
             crashed: exit_code.is_some_and(is_crash),
             has_exited: exit_code.is_some(),
         });

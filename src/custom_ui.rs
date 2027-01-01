@@ -9,7 +9,7 @@ use std::rc::Rc;
 const SIZE: (i32, i32) = (1360, 820);
 const SMALLEST_SIZE: (i32, i32) = (760, 480);
 const PROPERTIES_THAT_DECIDE_VISIBILITY: [&str; 4] =
-    ["custom-ui", "roblox-menu-open", "running", "running-client"];
+    ["custom-ui", "roblox-menu-open", "running", "player-running"];
 
 pub struct CustomUi {
     app: adw::Application,

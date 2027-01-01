@@ -11,7 +11,7 @@ pub fn follower(state: &AppState) -> impl Fn(&AppState, &[GameEvent]) + 'static 
     let has_joined = Rc::new(Cell::new(false));
     let latest_visit = Rc::new(Cell::new(0_u32));
     state.connect_properties_notify(
-        &["running"],
+        &["player-running"],
         glib::clone!(
             #[strong]
             has_joined,
@@ -41,7 +41,7 @@ pub fn follower(state: &AppState) -> impl Fn(&AppState, &[GameEvent]) + 'static 
                             latest_visit,
                             move || {
                                 if latest_visit.get() == visit && closes_with_the_game(&state) {
-                                    super::stop(&state);
+                                    super::stop(&state, Client::Player);
                                 }
                             }
                         ),

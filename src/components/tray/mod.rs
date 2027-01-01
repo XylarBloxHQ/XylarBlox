@@ -39,7 +39,7 @@ struct TrayStatus {
 
 impl TrayStatus {
     fn of(state: &AppState) -> Self {
-        let client = state.current_client();
+        let client = state.selected_client();
         let play_action = PlayAction::for_client(state, client);
         Self {
             play_action,

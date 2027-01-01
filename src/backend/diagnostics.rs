@@ -74,6 +74,10 @@ fn collect(xylarblox_summary: &str, directory: &Path) -> anyhow::Result<PathBuf>
     archive.add("report.txt", &report)?;
     archive.add("settings.toml", &settings_without_secrets())?;
     archive.add("roblox.log", &redact(&log_tail(&system_report::log_file())))?;
+    let studio_log = system_report::log_file().with_file_name("studio.log");
+    if studio_log.is_file() {
+        archive.add("studio.log", &redact(&log_tail(&studio_log)))?;
+    }
     archive.finish()?;
     Ok(path)
 }

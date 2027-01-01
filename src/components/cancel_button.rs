@@ -4,16 +4,14 @@ use crate::state::AppState;
 use gtk::glib;
 use gtk::prelude::*;
 
-const PROPERTIES_THAT_DECIDE_CANCELLING: [&str; 4] = [
+const PROPERTIES_THAT_DECIDE_CANCELLING: [&str; 6] = [
     "running",
-    "stopping",
-    "roblox-graphics-started",
+    "player-stopping",
+    "studio-stopping",
+    "player-graphics-started",
+    "studio-graphics-started",
     "task-can-be-cancelled",
 ];
-
-fn is_opening(state: &AppState) -> bool {
-    state.running() && !state.roblox_graphics_started() && !state.stopping()
-}
 
 pub fn cancel_button(state: &AppState) -> gtk::Button {
     let button = gtk::Button::builder()
@@ -26,10 +24,9 @@ pub fn cancel_button(state: &AppState) -> gtk::Button {
         #[weak]
         state,
         move |_| {
-            if is_opening(&state) {
-                backend::stop(&state);
-            } else {
-                backend::cancel_task(&state);
+            match state.opening_client() {
+                Some(client) if !state.task_can_be_cancelled() => backend::stop(&state, client),
+                _ => backend::cancel_task(&state),
             }
         }
     ));
@@ -38,7 +35,10 @@ pub fn cancel_button(state: &AppState) -> gtk::Button {
         glib::clone!(
             #[weak]
             button,
-            move |state| button.set_visible(state.task_can_be_cancelled() || is_opening(state))
+            move |state| {
+                button
+                    .set_visible(state.task_can_be_cancelled() || state.opening_client().is_some())
+            }
         ),
     );
 

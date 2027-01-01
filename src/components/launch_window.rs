@@ -12,16 +12,27 @@ use std::time::Duration;
 const PULSE_EVERY: Duration = Duration::from_millis(100);
 const LET_QUICK_LAUNCHES_START_FIRST: Duration = Duration::from_millis(150);
 
-const PROPERTIES_THAT_DECIDE_LAUNCH_FINISHED: [&str; 3] =
-    ["busy", "running", "roblox-graphics-started"];
+const PROPERTIES_THAT_DECIDE_LAUNCH_FINISHED: [&str; 4] = [
+    "busy",
+    "running",
+    "player-graphics-started",
+    "studio-graphics-started",
+];
 
 fn launch_finished(state: &AppState) -> bool {
-    let roblox_is_open_or_gone = state.roblox_graphics_started() || !state.running();
+    let roblox_is_open_or_gone = state.opening_client().is_none();
     !state.busy() && (roblox_is_open_or_gone || splash_took_over(state))
 }
 
 fn splash_took_over(state: &AppState) -> bool {
-    cfg!(target_os = "linux") && state.is_running(Client::Player)
+    cfg!(target_os = "linux") && state.opening_client() == Some(Client::Player)
+}
+
+fn launching_client(state: &AppState) -> Client {
+    state
+        .opening_client()
+        .filter(|_| !state.busy())
+        .unwrap_or_else(|| state.selected_client())
 }
 
 fn has_measurable_progress(state: &AppState) -> bool {
@@ -29,7 +40,7 @@ fn has_measurable_progress(state: &AppState) -> bool {
 }
 
 fn starting_text(state: &AppState) -> String {
-    tr_format!("Starting {app}", app = state.current_client().name())
+    tr_format!("Starting {app}", app = launching_client(state).name())
 }
 
 #[derive(Clone)]
@@ -44,7 +55,7 @@ impl LaunchProgress {
     fn show(&self, state: &AppState) {
         self.title.set_label(&starting_text(state));
         self.status
-            .set_label(&status_text(state, state.current_client()));
+            .set_label(&status_text(state, launching_client(state)));
         if has_measurable_progress(state) {
             self.progress_bar.set_fraction(state.task_progress());
         }
@@ -124,13 +135,13 @@ pub fn launch_window(app: &adw::Application, state: &AppState) -> adw::Applicati
         .margin_end(32)
         .margin_bottom(32)
         .build();
-    let icon = app_icon(state.current_client(), 64);
+    let icon = app_icon(launching_client(state), 64);
     state.connect_properties_notify(
         &["running", "selected-client"],
         glib::clone!(
             #[weak]
             icon,
-            move |state| show_client(&icon, state.current_client())
+            move |state| show_client(&icon, launching_client(state))
         ),
     );
     content.append(&icon);

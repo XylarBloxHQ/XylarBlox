@@ -22,6 +22,7 @@ pub const SESSION_DIRECTORY: &str = "XYLARBLOX_GAMESCOPE_SESSION_DIRECTORY";
 const BACKEND_OPTION: &str = "--backend";
 const BACKEND_THAT_TEARS_BUT_HAS_TOUCHPADS_AND_VULKAN_LAYERS: &str = "sdl";
 const SUCCESS: &str = "0";
+pub const KEEP_SERVER_MARKER: &str = "keep-server";
 const RUN_AND_SAVE_EXIT_STATUS: &str = r#"directory=${XYLARBLOX_GAMESCOPE_SESSION_DIRECTORY-}
 unset XYLARBLOX_GAMESCOPE_SESSION_DIRECTORY
 if [ -n "$directory" ]; then
@@ -45,7 +46,7 @@ else
     "$@"
     status=$?
 fi
-if [ -n "$0" ]; then
+if [ -n "$0" ] && [ ! -e "$directory/keep-server" ]; then
     "$0" server --stop > /dev/null 2>&1
 fi
 exit "$status""#;

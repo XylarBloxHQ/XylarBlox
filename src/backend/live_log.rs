@@ -26,16 +26,23 @@ fn started_marker(client: Client) -> &'static str {
 }
 
 #[cfg(not(target_os = "linux"))]
-pub fn follow(state: &AppState, log: File, writer_finished: Arc<AtomicBool>) {
-    drop(follow_until_done(state, log, writer_finished));
+pub fn follow(state: &AppState, client: Client, log: File, writer_finished: Arc<AtomicBool>) {
+    drop(follow_until_done(state, client, log, writer_finished));
+}
+
+fn is_shown(state: &AppState, client: Client) -> bool {
+    client == Client::Player || !state.is_running(Client::Player)
 }
 
 pub fn follow_until_done(
     state: &AppState,
+    client: Client,
     log: File,
     writer_finished: Arc<AtomicBool>,
 ) -> glib::JoinHandle<()> {
-    state.clear_log();
+    if is_shown(state, client) {
+        state.clear_log();
+    }
 
     let android_account = state.android_account();
     let (output_sender, output_receiver) = async_channel::bounded(32);
@@ -56,11 +63,14 @@ pub fn follow_until_done(
                 };
                 output.push_str(&more_output);
             }
-            state.append_log(&output);
-            if !state.roblox_graphics_started()
-                && output.contains(started_marker(state.running_client()))
+            if is_shown(&state, client) {
+                state.append_log(&output);
+            }
+            if state.is_running(client)
+                && !state.has_graphics_started(client)
+                && output.contains(started_marker(client))
             {
-                state.set_roblox_graphics_started(true);
+                state.set_client_graphics_started(client, true);
             }
         }
     })

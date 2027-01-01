@@ -1,6 +1,6 @@
 use super::core_pinning::processes_in;
 use crate::localization::tr;
-use crate::state::AppState;
+use crate::state::{AppState, Client};
 use gtk::glib;
 use std::fs;
 use std::time::Duration;
@@ -9,14 +9,14 @@ const CHECK_EVERY: Duration = Duration::from_secs(2);
 const KIB_PER_MIB: u64 = 1024;
 const OCCUPIED_BY_A_PROCESS: [&str; 3] = ["RssAnon:", "RssShmem:", "VmSwap:"];
 
-pub fn close_roblox_above_the_limit(state: &AppState, process_group: i32) {
+pub fn close_roblox_above_the_limit(state: &AppState, client: Client, process_group: i32) {
     let state = state.clone();
     glib::timeout_add_local(CHECK_EVERY, move || {
-        if !state.running() || state.stopping() {
+        if !state.is_running(client) || state.is_stopping(client) {
             return glib::ControlFlow::Break;
         }
         if is_over(state.memory_limit_mb(), process_group) {
-            super::stop(&state);
+            super::stop(&state, client);
             state.report_error(tr(
                 "Roblox went over your memory limit, so XylarBlox closed it.",
             ));

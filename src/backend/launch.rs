@@ -34,6 +34,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 const LOG_FILE: &str = "roblox.log";
+const STUDIO_LOG_FILE: &str = "studio.log";
 const PREFIX_VARIABLE: &str = "ROSEMARY_PREFIX";
 pub const FORCE_STOP_DELAY: Duration = Duration::from_secs(10);
 const PROTOCOL_STRING_ARGUMENT: &str = "-protocolString";
@@ -63,6 +64,7 @@ const VIDEO_VARIABLES_OF_THE_APPIMAGE: [&str; 4] = [
 const LOCKED_SIGN_IN: &str = "Your encrypted Roblox sign-in couldn't be unlocked. Unlock your keyring and try again, or turn off \"Encrypt my saved sign-in\" in Settings and sign in again";
 
 struct RunningRoblox {
+    client: Client,
     process_group: i32,
     gamescope_directory: Option<PathBuf>,
     rosemary: Option<RunningRosemary>,
@@ -81,9 +83,9 @@ struct SessionLog {
 }
 
 impl SessionLog {
-    fn starting_with(first_line: &str) -> anyhow::Result<Self> {
+    fn starting_with(client: Client, first_line: &str) -> anyhow::Result<Self> {
         fs::create_dir_all(paths::logs_directory())?;
-        let path = log_file();
+        let path = log_file_of(client);
         let mut written = File::create(&path)?;
         writeln!(written, "{first_line}")?;
         Ok(Self {
@@ -104,11 +106,69 @@ struct Companions {
 }
 
 thread_local! {
-    static RUNNING_ROBLOX: RefCell<Option<RunningRoblox>> = const { RefCell::new(None) };
+    static RUNNING_ROBLOX: RefCell<Vec<RunningRoblox>> = const { RefCell::new(Vec::new()) };
 }
 
 pub fn log_file() -> PathBuf {
-    paths::logs_directory().join(LOG_FILE)
+    log_file_of(Client::Player)
+}
+
+pub fn log_file_of(client: Client) -> PathBuf {
+    paths::logs_directory().join(match client {
+        Client::Player => LOG_FILE,
+        Client::Studio => STUDIO_LOG_FILE,
+    })
+}
+
+fn log_of(state: &AppState, client: Client) -> String {
+    if client == Client::Studio && state.is_running(Client::Player) {
+        fs::read(log_file_of(client))
+            .map(|log| String::from_utf8_lossy(&log).into_owned())
+            .unwrap_or_default()
+    } else {
+        state.log()
+    }
+}
+
+fn is_anything_running() -> bool {
+    RUNNING_ROBLOX.with_borrow(|running| !running.is_empty())
+}
+
+fn shares_server(running: &[RunningRoblox], client: Client) -> bool {
+    let prefix_of = |roblox: &RunningRoblox| {
+        roblox
+            .rosemary
+            .as_ref()
+            .map(|rosemary| rosemary.prefix_directory.clone())
+    };
+    let Some(prefix) = running
+        .iter()
+        .find(|roblox| roblox.client == client)
+        .and_then(prefix_of)
+    else {
+        return false;
+    };
+    running
+        .iter()
+        .any(|roblox| roblox.client != client && prefix_of(roblox).as_ref() == Some(&prefix))
+}
+
+fn remember_who_shares_the_server() {
+    RUNNING_ROBLOX.with_borrow(|running| {
+        for roblox in running {
+            let Some(directory) = &roblox.gamescope_directory else {
+                continue;
+            };
+            let marker = directory.join(gamescope::KEEP_SERVER_MARKER);
+            if shares_server(running, roblox.client) {
+                if let Err(error) = File::create(&marker) {
+                    eprintln!("Couldn't keep the server for the other app: {error}");
+                }
+            } else {
+                let _ = fs::remove_file(marker);
+            }
+        }
+    });
 }
 
 pub fn start_roblox(
@@ -279,7 +339,7 @@ fn run(
         .flatten()
         .collect::<Vec<_>>()
         .join("\n");
-    let log = SessionLog::starting_with(&first_log_line)?;
+    let log = SessionLog::starting_with(client, &first_log_line)?;
     let open_session = session_vault::open(state).context(LOCKED_SIGN_IN)?;
     start_process(
         state,
@@ -306,7 +366,7 @@ pub fn run_android(
     android_overlay: Option<tempfile::TempDir>,
 ) -> anyhow::Result<()> {
     vpn_guard::ensure_connected(state)?;
-    let log = SessionLog::starting_with(first_log_line)?;
+    let log = SessionLog::starting_with(Client::Player, first_log_line)?;
     let open_session = session_vault::open_android(state).context(LOCKED_SIGN_IN)?;
     start_process(
         state,
@@ -442,6 +502,19 @@ fn start_process(
         }
     };
     let process = child.id() as i32;
+    RUNNING_ROBLOX.with_borrow_mut(|running| {
+        running.push(RunningRoblox {
+            client,
+            process_group: process,
+            gamescope_directory: gamescope_session
+                .as_ref()
+                .map(|session| session.path().to_owned()),
+            rosemary,
+        });
+    });
+    remember_who_shares_the_server();
+    state.set_client_graphics_started(client, false);
+    state.set_client_running(client, true);
     RUNNING_ROBLOX.replace(Some(RunningRoblox {
         process_group: process,
         gamescope_directory: gamescope_session
@@ -468,7 +541,7 @@ fn start_process(
         });
     }
     vpn_guard::close_roblox_without_a_vpn(state);
-    memory_limit::close_roblox_above_the_limit(state, process);
+    memory_limit::close_roblox_above_the_limit(state, client, process);
     if tuning(state).spends_more_processor_power() {
         power_profile::hold_fastest();
     }
@@ -480,7 +553,8 @@ fn start_process(
     }
 
     let roblox_exited = Arc::new(AtomicBool::new(false));
-    let output_finished = live_log::follow_until_done(state, log_reader, roblox_exited.clone());
+    let output_finished =
+        live_log::follow_until_done(state, client, log_reader, roblox_exited.clone());
     let measure = state.session_reports() && client == Client::Player;
 
     let (exit_sender, exit_receiver) = async_channel::bounded(1);
@@ -502,16 +576,24 @@ fn start_process(
     glib::spawn_future_local(async move {
         let outcome = exit_receiver.recv().await.ok();
         let exited_cleanly = outcome.as_ref().is_none_or(|(clean, _)| *clean);
-        RUNNING_ROBLOX.replace(None);
-        power_profile::release();
-        game_mode::stop();
+        let server_is_still_used =
+            RUNNING_ROBLOX.with_borrow(|running| shares_server(running, client));
+        RUNNING_ROBLOX.with_borrow_mut(|running| running.retain(|roblox| roblox.client != client));
+        remember_who_shares_the_server();
+        if !is_anything_running() {
+            power_profile::release();
+            game_mode::stop();
+        }
         let _ = output_finished.await;
+        if !server_is_still_used {
         if !yx {
             clean_up(&state, runs_on_rosemary).await;
         }
         lock_session(&state, open_session).await;
-        let was_asked_to_stop = state.stopping();
-        side_windows::wait_until_closed(&state).await;
+        let was_asked_to_stop = state.is_stopping(client);
+        if client == Client::Player {
+            side_windows::wait_until_closed(&state).await;
+        }
         let crashed = !exited_cleanly && !was_asked_to_stop;
         let mut mods_are_to_blame = false;
         if client == Client::Player {
@@ -535,12 +617,14 @@ fn start_process(
                 );
             }
             if crashed && !mods_are_to_blame {
-                state.report_launch_problem(&report.analyze(&state.log()));
+                state.set_launch_problem_client(client);
+                state.set_launch_problem_after_opening(state.has_graphics_started(client));
+                state.report_launch_problem(&report.analyze(&log_of(&state, client)));
             }
         }
-        state.set_stopping(false);
-        state.set_running(false);
-        state.set_roblox_graphics_started(false);
+        state.set_client_stopping(client, false);
+        state.set_client_running(client, false);
+        state.set_client_graphics_started(client, false);
         super::refresh(&state);
     });
 
@@ -625,10 +709,11 @@ fn report_mods_set_aside(state: &AppState, crashed: bool) -> bool {
 }
 
 pub fn hand_to_running_roblox(client: Client, link: &str) -> anyhow::Result<()> {
-    RUNNING_ROBLOX.with_borrow(|running_roblox| {
-        let rosemary = running_roblox
-            .as_ref()
-            .and_then(|running_roblox| running_roblox.rosemary.as_ref())
+    RUNNING_ROBLOX.with_borrow(|running| {
+        let rosemary = running
+            .iter()
+            .find(|roblox| roblox.client == client)
+            .and_then(|roblox| roblox.rosemary.as_ref())
             .context("Roblox isn't running.")?;
         let mut handover = second_launch(
             &rosemary.isolation,
@@ -666,9 +751,9 @@ fn second_launch(
     command
 }
 
-pub fn stop_roblox() {
-    RUNNING_ROBLOX.with_borrow(|running_roblox| {
-        let Some(running_roblox) = running_roblox else {
+pub fn stop_roblox(client: Client) {
+    RUNNING_ROBLOX.with_borrow(|running| {
+        let Some(running_roblox) = running.iter().find(|roblox| roblox.client == client) else {
             return;
         };
 
@@ -687,6 +772,9 @@ pub fn stop_roblox() {
         let Some(rosemary) = &running_roblox.rosemary else {
             return;
         };
+        if shares_server(running, client) {
+            return;
+        }
         let mut stop_prefix_server = Command::new(&rosemary.executable);
         stop_prefix_server
             .args(["server", "--stop"])
@@ -739,10 +827,10 @@ fn stop_inside_gamescope(process_group: i32, directory: PathBuf) {
 }
 
 fn is_still_running(process_group: i32) -> bool {
-    RUNNING_ROBLOX.with_borrow(|running_roblox| {
-        running_roblox
-            .as_ref()
-            .is_some_and(|running_roblox| running_roblox.process_group == process_group)
+    RUNNING_ROBLOX.with_borrow(|running| {
+        running
+            .iter()
+            .any(|roblox| roblox.process_group == process_group)
     })
 }
 

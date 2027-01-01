@@ -33,12 +33,11 @@ impl LaunchRequest {
         }
     }
 
-    pub fn leads_somewhere_else_than(&self, running: Client) -> bool {
-        let has_target = !matches!(
+    pub fn has_target(&self) -> bool {
+        !matches!(
             self,
             Self::Roblox { link: None } | Self::Studio(StudioTarget::StartPage)
-        );
-        has_target || self.client() != running
+        )
     }
 
     pub fn destination(&self) -> String {
@@ -89,11 +88,9 @@ mod sign_in_tests {
         let start_page = LaunchRequest::Studio(StudioTarget::StartPage);
         let home = LaunchRequest::Roblox { link: None };
 
-        assert!(roblox("roblox://placeId=1").leads_somewhere_else_than(Client::Player));
-        assert!(!home.leads_somewhere_else_than(Client::Player));
-        assert!(home.leads_somewhere_else_than(Client::Studio));
-        assert!(!start_page.leads_somewhere_else_than(Client::Studio));
-        assert!(start_page.leads_somewhere_else_than(Client::Player));
+        assert!(roblox("roblox://placeId=1").has_target());
+        assert!(!home.has_target());
+        assert!(!start_page.has_target());
     }
 
     #[test]

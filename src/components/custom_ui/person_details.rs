@@ -4,7 +4,7 @@ use super::{can_join, label, open_page, say};
 use crate::backend::roblox_web::people::{self, Change};
 use crate::backend::{self, roblox_web};
 use crate::localization::{tr, tr_format};
-use crate::state::{AppState, Friendship, Person};
+use crate::state::{AppState, Client, Friendship, Person};
 use adw::prelude::*;
 use gtk::glib;
 
@@ -32,7 +32,7 @@ pub fn show_details(anchor: &impl IsA<gtk::Widget>, state: &AppState, person: &P
     if let Some((place_id, job_id)) = person.presence.server() {
         let join = action(tr("Join"));
         join.set_sensitive(can_join(state));
-        if state.running() {
+        if state.is_running(Client::Player) {
             join.set_tooltip_text(Some(tr("Close the game you're in first")));
         }
         let job_id = job_id.to_owned();

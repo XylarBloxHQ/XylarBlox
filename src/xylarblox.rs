@@ -137,10 +137,15 @@ impl XylarBlox {
         ));
         #[cfg(target_os = "linux")]
         show_splash_when_roblox_starts(app, state);
-        state.connect_running_notify(glib::clone!(
+        state.connect_player_running_notify(glib::clone!(
             #[weak]
             xylarblox,
-            move |_| xylarblox.adjust_window_to_running_roblox()
+            move |_| xylarblox.adjust_window_to_running_roblox(Client::Player)
+        ));
+        state.connect_studio_running_notify(glib::clone!(
+            #[weak]
+            xylarblox,
+            move |_| xylarblox.adjust_window_to_running_roblox(Client::Studio)
         ));
         state.connect_properties_notify(
             &PROPERTIES_THAT_DECIDE_STAYING_OPEN,
@@ -181,6 +186,7 @@ impl XylarBlox {
 
     pub fn activate(self: &Rc<Self>) {
         #[cfg(target_os = "linux")]
+        if self.state.roblox_menu_open() && !self.state.is_running(Client::Player) {
         if self.state.running() {
             self.show(Page::Settings);
             return;
@@ -231,7 +237,7 @@ impl XylarBlox {
             self.switch_once_confirmed(request);
             return;
         }
-        if self.state.running() || self.state.busy() {
+        if self.state.is_running(request.client()) || self.state.busy() {
             self.show(Page::Home);
             return;
         }
@@ -245,11 +251,11 @@ impl XylarBlox {
     }
 
     fn has_to_close_roblox_for(&self, request: &LaunchRequest) -> bool {
-        self.state.running()
+        self.state.is_running(request.client())
             && !self.quits_once_roblox_exits.get()
             && request.sign_in_link().is_none()
             && !backend::running_roblox_takes(&self.state, request)
-            && request.leads_somewhere_else_than(self.state.running_client())
+            && request.has_target()
     }
 
     fn switch_once_confirmed(self: &Rc<Self>, request: LaunchRequest) {
@@ -258,7 +264,7 @@ impl XylarBlox {
         let xylarblox = Rc::downgrade(self);
         ask_before_switching(
             &self.window,
-            self.state.running_client(),
+            request.client(),
             &request.destination(),
             move |confirmed| {
                 let Some(xylarblox) = xylarblox.upgrade() else {
@@ -275,9 +281,10 @@ impl XylarBlox {
     }
 
     fn switch_to(self: &Rc<Self>, request: LaunchRequest) {
-        if self.state.running() {
+        let client = request.client();
+        if self.state.is_running(client) {
             self.starts_once_roblox_exits.replace(Some(request));
-            backend::stop(&self.state);
+            backend::stop(&self.state, client);
         } else {
             self.start_launch(request);
         }
@@ -304,7 +311,7 @@ impl XylarBlox {
             TrayRequest::OpenHome => self.show(Page::Home),
             TrayRequest::OpenSettings => self.show(Page::Settings),
             TrayRequest::PerformPlayAction => {
-                let action = PlayAction::for_client(&self.state, self.state.current_client());
+                let action = PlayAction::for_client(&self.state, self.state.selected_client());
                 if action.is_available(&self.state) {
                     action.perform(&self.state);
                     self.show_launch_progress_beside_hidden_window();
@@ -358,7 +365,9 @@ impl XylarBlox {
         }
         self.quits_once_roblox_exits.set(true);
         self.window.set_visible(false);
-        backend::stop(&self.state);
+        for client in Client::ALL {
+            backend::stop(&self.state, client);
+        }
     }
 
     fn make_room_for_roblox_menu(&self) {
@@ -371,19 +380,24 @@ impl XylarBlox {
         }
     }
 
-    fn adjust_window_to_running_roblox(self: &Rc<Self>) {
+    fn adjust_window_to_running_roblox(self: &Rc<Self>, client: Client) {
         if self.quits_once_roblox_exits.get() && !self.state.running() {
             self.app.quit();
             return;
         }
-        if !self.state.running() && self.starts_once_roblox_exits.borrow().is_some() {
+        let is_awaited = self
+            .starts_once_roblox_exits
+            .borrow()
+            .as_ref()
+            .is_some_and(|request| request.client() == client);
+        if !self.state.is_running(client) && is_awaited {
             self.start_what_waited_for_roblox();
             return;
         }
         if self.state.roblox_menu_open() {
             return;
         }
-        if self.state.running() && self.state.hide_launcher_while_playing() {
+        if self.state.is_running(client) && self.state.hide_launcher_while_playing() {
             self.window.set_visible(false);
         } else if !self.state.running() && self.state.open_after_exit() {
             self.show(Page::Home);
@@ -554,7 +568,7 @@ fn window(app: &Application, state: &AppState, pages: &ViewStack) -> Application
 fn keeps_game_alive(state: &AppState) -> bool {
     state.running()
         && (state.hide_launcher_while_playing()
-            || (state.close_window_during_game() && state.running_client() == Client::Player))
+            || (state.close_window_during_game() && state.is_running(Client::Player)))
 }
 
 #[cfg(test)]
@@ -564,15 +578,17 @@ mod tests {
     #[test]
     fn closing_only_the_window_is_optional_and_does_not_change_studio() {
         let state: AppState = glib::Object::new();
-        state.set_running(true);
+        state.set_client_running(Client::Player, true);
         assert!(!keeps_game_alive(&state));
         state.set_close_window_during_game(true);
         assert!(keeps_game_alive(&state));
-        state.set_running_client(Client::Studio);
+        state.set_client_running(Client::Studio, true);
+        assert!(keeps_game_alive(&state));
+        state.set_client_running(Client::Player, false);
         assert!(!keeps_game_alive(&state));
         state.set_hide_launcher_while_playing(true);
         assert!(keeps_game_alive(&state));
-        state.set_running(false);
+        state.set_client_running(Client::Studio, false);
         assert!(!keeps_game_alive(&state));
     }
 

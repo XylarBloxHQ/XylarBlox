@@ -123,13 +123,13 @@ pub fn monitor(window: &adw::ApplicationWindow, state: &AppState) {
                     pending.set(false);
                     match found {
                         Ok(Ok(client)) => {
-                            if let Some(client) = client
-                                && state.running_client() != client
-                            {
-                                state.set_running_client(client);
+                            let was_running = state.running();
+                            for each in Client::ALL {
+                                if state.is_running(each) != (client == Some(each)) {
+                                    state.set_client_running(each, client == Some(each));
+                                }
                             }
-                            if state.running() != client.is_some() {
-                                state.set_running(client.is_some());
+                            if was_running != client.is_some() {
                                 state.append_log(if client.is_some() {
                                     "Roblox process detected\n"
                                 } else {

@@ -1,5 +1,5 @@
 use crate::localization::tr;
-use crate::state::AppState;
+use crate::state::{AppState, Client};
 use gtk::glib;
 use nix::ifaddrs::getifaddrs;
 use std::net::{IpAddr, SocketAddr, UdpSocket};
@@ -24,11 +24,16 @@ pub fn ensure_connected(state: &AppState) -> anyhow::Result<()> {
 pub fn close_roblox_without_a_vpn(state: &AppState) {
     let state = state.clone();
     glib::timeout_add_local(CHECK_EVERY, move || {
-        if !state.running() || state.stopping() {
+        let nothing_left_to_close = Client::ALL
+            .into_iter()
+            .all(|client| !state.is_running(client) || state.is_stopping(client));
+        if nothing_left_to_close {
             return glib::ControlFlow::Break;
         }
         if state.require_vpn() && !everything_goes_through_a_vpn() {
-            super::stop(&state);
+            for client in Client::ALL {
+                super::stop(&state, client);
+            }
             state.report_error(tr("Your VPN disconnected, so XylarBlox closed Roblox."));
             return glib::ControlFlow::Break;
         }

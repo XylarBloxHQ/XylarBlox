@@ -91,6 +91,15 @@ type SharedPresence = Rc<RefCell<Presence>>;
 pub fn follower(state: &AppState) -> impl Fn(&AppState, &[GameEvent]) + 'static {
     let presence = SharedPresence::default();
 
+    state.connect_player_running_notify(glib::clone!(
+        #[strong]
+        presence,
+        move |state| {
+            if !state.is_running(Client::Player) {
+                leave_game(&presence);
+            }
+        }
+    ));
     state.connect_properties_notify(
         &PROPERTIES_THAT_DECIDE_PRESENCE,
         glib::clone!(

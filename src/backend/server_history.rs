@@ -2,6 +2,10 @@ use super::background::run_quietly;
 use super::game_activity::GameEvent;
 use super::game_details;
 use super::paths;
+use super::regions::PickedServer;
+use crate::state::{AppState, Client, JoinedServer, NO_PLACE, ServerHistory};
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use crate::state::{AppState, JoinedServer, NO_PLACE, ServerHistory};
 use std::cell::Cell;
 use std::fs;
@@ -14,8 +18,8 @@ thread_local! {
 
 pub fn initialize(state: &AppState) {
     state.set_server_history(read());
-    state.connect_running_notify(|state| {
-        if !state.running() {
+    state.connect_player_running_notify(|state| {
+        if !state.is_running(Client::Player) {
             finish_visit(state);
         }
     });

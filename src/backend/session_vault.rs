@@ -37,6 +37,16 @@ impl SessionFiles {
     fn are_free(&self, prefix_directory: &Path) -> bool {
         !self.roblox_uses.iter().any(|used| used == prefix_directory)
     }
+
+    fn release(&mut self, prefix_directory: &Path) {
+        if let Some(index) = self
+            .roblox_uses
+            .iter()
+            .position(|used| used == prefix_directory)
+        {
+            self.roblox_uses.swap_remove(index);
+        }
+    }
 }
 
 pub fn session_files() -> MutexGuard<'static, SessionFiles> {
@@ -59,9 +69,10 @@ pub struct OpenSession {
 impl OpenSession {
     pub fn close(self, stays_encrypted: bool) -> anyhow::Result<()> {
         let mut session_files = session_files();
-        session_files
-            .roblox_uses
-            .retain(|used| *used != self.used_directory);
+        session_files.release(&self.used_directory);
+        if !session_files.are_free(&self.used_directory) {
+            return Ok(());
+        }
         match (self.vault, stays_encrypted) {
             (OpenVault::Rosemary(vault), true) => vault.lock(&self.key),
             (OpenVault::Rosemary(vault), false) => vault.dissolve(&self.key),
@@ -97,14 +108,16 @@ pub fn open(state: &AppState) -> anyhow::Result<Option<OpenSession>> {
 pub fn open_in(state: &AppState, prefix_directory: &Path) -> anyhow::Result<Option<OpenSession>> {
     let vault = vault_of(prefix_directory);
     if !state.encrypt_session() {
-        if vault.is_in_use() {
+        if vault.is_in_use() && session_files().are_free(prefix_directory) {
             vault.dissolve(&key()?)?;
         }
         return Ok(None);
     }
     let key = key()?;
     let mut session_files = session_files();
-    vault.open_in_memory(&key)?;
+    if session_files.are_free(prefix_directory) {
+        vault.open_in_memory(&key)?;
+    }
     session_files.roblox_uses.push(prefix_directory.to_owned());
     Ok(Some(OpenSession {
         used_directory: prefix_directory.to_owned(),
@@ -356,5 +369,17 @@ mod tests {
         };
         assert!(!files.are_free(Path::new("/prefix")));
         assert!(files.are_free(Path::new("/other-account")));
+    }
+
+    #[test]
+    fn a_session_two_apps_use_is_free_once_both_let_go() {
+        let prefix = Path::new("/prefix");
+        let mut files = SessionFiles {
+            roblox_uses: vec![prefix.to_owned(), prefix.to_owned()],
+        };
+        files.release(prefix);
+        assert!(!files.are_free(prefix));
+        files.release(prefix);
+        assert!(files.are_free(prefix));
     }
 }

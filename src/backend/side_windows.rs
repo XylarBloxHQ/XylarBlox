@@ -43,6 +43,9 @@ thread_local! {
 }
 
 pub fn can_open(state: &AppState) -> bool {
+    state.runtime() == Runtime::Rosemary
+        && state.is_running(Client::Player)
+        && !state.is_stopping(Client::Player)
     state.is_running(Client::Player)
         && (launch::has_primary_process() || !state.accounts_playing_beside().is_empty())
         && !state.stopping()
@@ -104,7 +107,7 @@ fn start(
     prefix_directory: &Path,
 ) -> anyhow::Result<()> {
     anyhow::ensure!(
-        state.is_running(Client::Player) && !state.stopping(),
+        state.is_running(Client::Player) && !state.is_stopping(Client::Player),
         tr("Roblox was closed in the meantime, so the other account wasn't opened.")
     );
     vpn_guard::ensure_connected(state)?;

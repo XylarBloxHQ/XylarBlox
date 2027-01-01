@@ -2,7 +2,7 @@ use super::background::{run_quietly, run_task};
 use super::file_removal::{entries_of, is_older_than, remove_all};
 use super::{accounts, android, launch, prefix};
 use crate::localization::tr;
-use crate::state::{AppState, Runtime};
+use crate::state::{AppState, Client, Runtime};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -96,16 +96,16 @@ fn remove_logs_older_than(prefix_directory: &Path, age: Duration) -> anyhow::Res
     let logs = entries_of(&prefix_directory.join(USERS_INSIDE_PREFIX))
         .iter()
         .flat_map(|user| entries_of(&user.join(LOGS_INSIDE_USER)))
-        .chain([launch::log_file()])
+        .chain(Client::ALL.map(launch::log_file_of))
         .filter(|log| is_older_than(log, age))
         .collect();
     remove_all(logs)
 }
 
-pub fn remove_traces(prefix_directory: &Path, log_file: &Path) -> anyhow::Result<u64> {
+pub fn remove_traces(prefix_directory: &Path, log_files: &[PathBuf]) -> anyhow::Result<u64> {
     let mut paths = cached_paths(prefix_directory);
     paths.extend(trace_paths(prefix_directory));
-    paths.push(log_file.to_owned());
+    paths.extend_from_slice(log_files);
     remove_all(paths)
 }
 

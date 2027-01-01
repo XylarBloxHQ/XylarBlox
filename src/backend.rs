@@ -464,7 +464,7 @@ pub fn open_roblox(state: &AppState) {
 }
 
 pub fn sign_in_to_roblox(state: &AppState) {
-    if state.busy() || state.running() {
+    if state.busy() || state.is_running(Client::Player) {
         return;
     }
     state.set_roblox_people_problem("");
@@ -658,7 +658,7 @@ pub fn log_without_secrets(state: &AppState) -> String {
 }
 
 fn start_playing(state: &AppState, destination: Destination) {
-    if state.busy() || state.running() {
+    if state.busy() || state.is_running(Client::Player) {
         return;
     }
     if state.runtime() == Runtime::Yx {
@@ -675,12 +675,13 @@ fn start_playing(state: &AppState, destination: Destination) {
         ));
         return;
     };
-    let auto_repair = state.automatic_repair() && runner.is_xylarblox();
+    let may_change_shared_files = !state.running();
+    let auto_repair = may_change_shared_files && state.automatic_repair() && runner.is_xylarblox();
     let should_install_xylarblox_rosemary = runner.is_xylarblox() && !runner.is_installed();
     let installed = roblox::installed_release(Client::Player);
     let vr_settings = vr::VrSettings::wanted_by(state);
     let mod_settings = mods::ModSettings::of(state);
-    let prefix_to_update = updatable_prefix(state);
+    let prefix_to_update = updatable_prefix(state).filter(|_| may_change_shared_files);
 
     run_task(
         state,
@@ -694,7 +695,9 @@ fn start_playing(state: &AppState, destination: Destination) {
             {
                 xylarblox_rosemary::install(progress)?;
             }
-            update_xylarblox_rosemary_before_launch(&runner, progress);
+            if may_change_shared_files {
+                update_xylarblox_rosemary_before_launch(&runner, progress);
+            }
             progress.ensure_not_cancelled()?;
             let runner = runner.with_current_executable();
             let rosemary = runner.executable.clone();
@@ -719,7 +722,7 @@ fn start_playing(state: &AppState, destination: Destination) {
 }
 
 pub fn open_studio(state: &AppState, target: StudioTarget) {
-    if state.busy() || state.running() {
+    if state.busy() || state.is_running(Client::Studio) {
         return;
     }
     let Some(runner) = studio_runner(state) else {
@@ -728,10 +731,11 @@ pub fn open_studio(state: &AppState, target: StudioTarget) {
         ));
         return;
     };
-    let auto_repair = state.automatic_repair() && runner.is_xylarblox();
+    let may_change_shared_files = !state.running();
+    let auto_repair = may_change_shared_files && state.automatic_repair() && runner.is_xylarblox();
     let should_install_xylarblox_rosemary = runner.is_xylarblox() && !runner.is_installed();
     let installed = roblox::installed_release(Client::Studio);
-    let prefix_to_update = updatable_prefix(state);
+    let prefix_to_update = updatable_prefix(state).filter(|_| may_change_shared_files);
 
     run_task(
         state,
@@ -745,7 +749,9 @@ pub fn open_studio(state: &AppState, target: StudioTarget) {
             {
                 xylarblox_rosemary::install(progress)?;
             }
-            update_xylarblox_rosemary_before_launch(&runner, progress);
+            if may_change_shared_files {
+                update_xylarblox_rosemary_before_launch(&runner, progress);
+            }
             progress.ensure_not_cancelled()?;
             let runner = runner.with_current_executable();
             update_darwin_base_before_launch(
@@ -874,11 +880,13 @@ pub fn mangohud_is_installed() -> bool {
     mangohud::is_installed()
 }
 
-pub fn stop(state: &AppState) {
-    if state.running() && !state.stopping() {
-        state.set_stopping(true);
-        launch::stop_roblox();
-        side_windows::close_all();
+pub fn stop(state: &AppState, client: Client) {
+    if state.is_running(client) && !state.is_stopping(client) {
+        state.set_client_stopping(client, true);
+        launch::stop_roblox(client);
+        if client == Client::Player {
+            side_windows::close_all();
+        }
     }
 }
 

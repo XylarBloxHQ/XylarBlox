@@ -47,7 +47,7 @@ fn should_show_splash(state: &AppState) -> bool {
 pub fn show_splash_when_roblox_starts(app: &adw::Application, state: &AppState) {
     let app = app.downgrade();
     let shown = RefCell::new(glib::WeakRef::<gtk::Window>::new());
-    state.connect_running_notify(move |state| {
+    state.connect_player_running_notify(move |state| {
         if let Some(splash) = shown.take().upgrade() {
             splash.destroy();
         }
@@ -333,15 +333,15 @@ mod tests {
     fn skipping_the_animation_only_affects_the_android_player() {
         let state: AppState = glib::Object::new();
         state.set_runtime(crate::state::Runtime::Android);
-        state.set_running_client(Client::Player);
         assert!(!should_show_splash(&state));
-        state.set_running(true);
+        state.set_client_running(Client::Player, true);
         assert!(should_show_splash(&state));
         state.set_android_skip_splash(true);
         assert!(!should_show_splash(&state));
         state.set_runtime(crate::state::Runtime::Rosemary);
         assert!(should_show_splash(&state));
-        state.set_running_client(Client::Studio);
+        state.set_client_running(Client::Player, false);
+        state.set_client_running(Client::Studio, true);
         assert!(!should_show_splash(&state));
     }
 
@@ -351,13 +351,13 @@ mod tests {
         let state: AppState = glib::Object::new();
         state.set_runtime(crate::state::Runtime::Android);
         assert!(!reclaim_after_splash(&state));
-        state.set_running_client(Client::Player);
-        state.set_running(true);
+        state.set_client_running(Client::Player, true);
         assert!(reclaim_after_splash(&state));
-        state.set_running_client(Client::Studio);
+        state.set_client_running(Client::Player, false);
+        state.set_client_running(Client::Studio, true);
         assert!(!reclaim_after_splash(&state));
         state.set_runtime(crate::state::Runtime::Rosemary);
-        state.set_running_client(Client::Player);
+        state.set_client_running(Client::Player, true);
         assert!(!reclaim_after_splash(&state));
     }
 

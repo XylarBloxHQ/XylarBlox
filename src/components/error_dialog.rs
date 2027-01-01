@@ -35,13 +35,16 @@ fn dialog(heading: &str, body: &str) -> adw::AlertDialog {
 
 fn launch_problem_dialog(state: &AppState, window: &adw::ApplicationWindow) -> adw::AlertDialog {
     let dialog = dialog(
-        &if state.roblox_graphics_started() {
+        &if state.launch_problem_after_opening() {
             tr_format!(
                 "{app} closed unexpectedly",
-                app = state.running_client().name()
+                app = state.launch_problem_client().name()
             )
         } else {
-            tr_format!("{app} didn't open", app = state.running_client().name())
+            tr_format!(
+                "{app} didn't open",
+                app = state.launch_problem_client().name()
+            )
         },
         &state.launch_problem(),
     );

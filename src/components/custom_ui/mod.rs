@@ -5,7 +5,7 @@ pub mod sign_in_prompt;
 pub mod units;
 
 use crate::localization::tr_format;
-use crate::state::AppState;
+use crate::state::{AppState, Client};
 use adw::prelude::*;
 use gtk::{gio, glib};
 use path_icon::{Icon, path_icon};
@@ -127,5 +127,5 @@ pub fn follow_while_alive<W: IsA<gtk::Widget>>(
 }
 
 pub fn can_join(state: &AppState) -> bool {
-    state.can_play() && !state.busy() && !state.running()
+    state.can_play() && !state.busy() && !state.is_running(Client::Player)
 }
