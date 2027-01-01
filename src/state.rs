@@ -3,6 +3,7 @@ mod android_options;
 mod app_font;
 mod choice;
 mod client;
+mod discord_activity_name;
 mod environment_variables;
 mod fast_flags;
 mod gamescope;
@@ -23,6 +24,7 @@ pub use android_options::{
 pub use app_font::AppFont;
 pub use choice::Choice;
 pub use client::Client;
+pub use discord_activity_name::DiscordActivityName;
 pub use environment_variables::{EnvironmentVariable, EnvironmentVariables};
 pub use fast_flags::{FastFlagValue, FastFlags};
 pub use gamescope::{
@@ -192,6 +194,7 @@ mod imp {
             theme: Theme,
             app_font: AppFont,
             launch_mode: LaunchMode,
+            discord_activity_name: DiscordActivityName,
             runtime: Runtime,
             android_graphics: AndroidGraphics,
             android_frame_pacing: AndroidFramePacing,
@@ -1098,6 +1101,10 @@ mod tests {
         assert_eq!(settings.runner, XYLARBLOX_RUNNER);
         assert_eq!(settings.prefix, XYLARBLOX_PREFIX);
         assert!(!settings.discord_rich_presence);
+        assert_eq!(
+            settings.discord_activity_name,
+            DiscordActivityName::XylarBlox
+        );
         assert_eq!(settings.app_font, AppFont::FromTheme);
         assert!(!settings.isolate_files);
         assert!(!settings.isolate_desktop);
@@ -1207,12 +1214,14 @@ mod tests {
         let settings = SavedSettings {
             runner: "Butter".to_owned(),
             launch_wrapper: "gamemoderun".to_owned(),
+            discord_activity_name: DiscordActivityName::Roblox,
             ..SavedSettings::default()
         };
         let (loaded, problem) = parse_settings(&toml::to_string_pretty(&settings).unwrap());
         assert!(problem.is_none());
         assert_eq!(loaded.runner, "Butter");
         assert_eq!(loaded.studio_launch_wrapper, "");
+        assert_eq!(loaded.discord_activity_name, DiscordActivityName::Roblox);
     }
 
     #[test]

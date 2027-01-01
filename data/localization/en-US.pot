@@ -1785,6 +1785,10 @@ msgid "Off unless you turn it on. Needs the Discord app, not the website"
 msgstr ""
 
 #: src/pages/settings/discord_status.rs
+msgid "Activity name"
+msgstr ""
+
+#: src/pages/settings/discord_status.rs
 msgid "Game you're playing"
 msgstr ""
 

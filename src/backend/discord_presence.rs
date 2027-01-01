@@ -1,9 +1,9 @@
 use super::background::run_quietly;
 use super::bloxstrap_rpc::{Overrides, PresenceUpdate};
-use super::discord_ipc::{DiscordClient, Image, Link, RichPresence};
+use super::discord_ipc::{DiscordActivity, DiscordClient, Image, Link, RichPresence};
 use super::game_activity::GameEvent;
 use super::game_details::{self, GameDetails};
-use crate::state::{AppState, Client};
+use crate::state::{AppState, Client, DiscordActivityName};
 use gtk::glib;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -16,10 +16,11 @@ const XYLARBLOX_ICON_TEXT: &str = "XylarBlox";
 const REFRESH_GAME_DETAILS_EVERY: Duration = Duration::from_secs(60);
 const SHORTEST_TIME_BETWEEN_RPC_UPDATES: Duration = Duration::from_secs(1);
 const WAIT_FOR_JOIN_REPORT: Duration = Duration::from_secs(10);
-const PROPERTIES_THAT_DECIDE_PRESENCE: [&str; 6] = [
+const PROPERTIES_THAT_DECIDE_PRESENCE: [&str; 7] = [
     "running",
     "roblox-menu-open",
     "discord-rich-presence",
+    "discord-activity-name",
     "discord-shows-game",
     "discord-shows-playtime",
     "discord-shows-game-link",
@@ -80,7 +81,7 @@ struct Presence {
     discord: Option<DiscordClient>,
     roblox_started_at: Option<i64>,
     game: Option<CurrentGame>,
-    shown_presence: Option<RichPresence>,
+    shown_presence: Option<DiscordActivity>,
     last_rpc_update_at: Option<Instant>,
     asset_urls: HashMap<u64, String>,
     requested_assets: HashSet<u64>,
@@ -391,11 +392,11 @@ fn show(state: &AppState, presence: &SharedPresence) {
     let mut presence = presence.borrow_mut();
     let has_something_to_show = state.running() || state.roblox_menu_open();
     let wants_presence = state.discord_rich_presence() && has_something_to_show;
-    let rich_presence = wants_presence.then(|| {
+    let activity = wants_presence.then(|| {
         let playtime = state
             .discord_shows_playtime()
             .then(|| played_so_far(state, presence.roblox_started_at));
-        match &presence.game {
+        let details = match &presence.game {
             Some(game) if state.discord_shows_game() => playing_presence(
                 game,
                 &presence.asset_urls,
@@ -409,17 +410,22 @@ fn show(state: &AppState, presence: &SharedPresence) {
                 presence_without_a_game(BUILDING_IN_STUDIO, presence.roblox_started_at, playtime)
             }
             None => presence_without_a_game(CHOOSING_A_GAME, presence.roblox_started_at, playtime),
+        };
+        DiscordActivity {
+            name: (state.discord_activity_name() == DiscordActivityName::Roblox)
+                .then_some(Client::Player.name()),
+            presence: details,
         }
     });
 
-    if presence.shown_presence == rich_presence {
+    if presence.shown_presence == activity {
         return;
     }
-    presence.shown_presence = rich_presence.clone();
+    presence.shown_presence = activity.clone();
     presence
         .discord
         .get_or_insert_with(|| DiscordClient::start(DISCORD_CLIENT_ID))
-        .show(rich_presence);
+        .show(activity);
 }
 
 fn shares_the_game(state: &AppState) -> bool {
