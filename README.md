@@ -182,6 +182,7 @@ Want XylarBlox in your language? [Translate it on Crowdin](https://crowdin.com/p
     <td align="center"><a href="https://github.com/KingAR1000"><img src="https://github.com/KingAR1000.png?size=96" width="64" alt=""><br><b>KingAR1000</b></a></td>
     <td align="center"><a href="https://github.com/Koulmoir"><img src="https://github.com/Koulmoir.png?size=96" width="64" alt=""><br><b>Koulmoir</b></a></td>
     <td align="center"><a href="https://github.com/usbstarzz-ux"><img src="https://github.com/usbstarzz-ux.png?size=96" width="64" alt=""><br><b>usbstarzz-ux</b></a></td>
+    <td align="center"><a href="https://github.com/ourseraphiel"><img src="https://github.com/ourseraphiel.png?size=96" width="64" alt=""><br><b>ourseraphiel</b></a></td>
   </tr>
 </table>
 
