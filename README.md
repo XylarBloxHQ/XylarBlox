@@ -7,9 +7,9 @@
 
 XylarBlox
 
-Roblox and Roblox Studio on Linux, with a launcher you'll want to look at.
+Roblox and Roblox Studio on Linux, FreeBSD and macOS, with a launcher you'll want to look at.
 
-![Release](https://img.shields.io/badge/release-latest-111111?style=for-the-badge) ![License](https://img.shields.io/badge/license-GPL--3.0-111111?style=for-the-badge) ![Platform](https://img.shields.io/badge/platform-Linux-111111?style=for-the-badge) ![Performance](https://img.shields.io/badge/performance-benchmarks-111111?style=for-the-badge) ![Discord](https://img.shields.io/badge/discord-join-111111?style=for-the-badge&logo=discord&logoColor=white)
+![Release](https://img.shields.io/badge/release-latest-111111?style=for-the-badge) ![License](https://img.shields.io/badge/license-GPL--3.0-111111?style=for-the-badge) ![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20FreeBSD%20%7C%20macOS-111111?style=for-the-badge) ![Performance](https://img.shields.io/badge/performance-benchmarks-111111?style=for-the-badge) ![Discord](https://img.shields.io/badge/discord-join-111111?style=for-the-badge&logo=discord&logoColor=white)
 
 Install · Themes · Features · Build · Help
 
@@ -17,13 +17,13 @@ Install · Themes · Features · Build · Help
 
 </div>
 
-XylarBlox downloads the macOS Roblox client, keeps it up to date and runs it through Rosemary. You press one button and play.
+On Linux, XylarBlox downloads the macOS Roblox client, keeps it up to date and runs it through Rosemary. You press one button and play.
 
 Install
 
 Download the file for your system from the latest release. All builds are for x86-64.
 
-Distribution	File	How to install it
+System	File	How to install it
 Fedora 44 or newer	.rpm	sudo dnf install ./XylarBlox-v*-x86_64.rpm
 Arch, CachyOS, EndeavourOS and Manjaro	.pkg.tar.zst	sudo pacman -U ./XylarBlox-v*-x86_64.pkg.tar.zst
 Ubuntu, Linux Mint and most other distributions	.AppImage	chmod +x XylarBlox-v*.AppImage, then open it
@@ -31,7 +31,9 @@ Linux, by hand	.tar.gz	Unpack it and run bin/xylarblox. Needs GTK 4.18 and libad
 
 Then start XylarBlox and press Get Roblox.
 
-On FreeBSD amd64, see the experimental Linuxulator setup.
+FreeBSD: Experimental support is available on amd64 through the Linuxulator setup.
+
+macOS: Platform support and installation instructions are not yet documented.
 
 A .deb for Ubuntu 24.04, Linux Mint 22 and newer comes with the next release. Until then, use the AppImage there.
 
@@ -60,7 +62,7 @@ Pick yours in Settings → General → App theme. Right below it, Font → Wide 
 
 Features
 
-Everything is designed for Linux and powered by Rosemary.
+Most features are designed for Linux and powered by Rosemary.
 
 Play
 
