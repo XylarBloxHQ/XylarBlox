@@ -21,7 +21,7 @@ On Linux, XylarBlox downloads the macOS Roblox client, keeps it up to date and r
 
 Install
 
-Download the file for your system from the latest release. All builds are for x86-64.
+Download the file for your system from the latest release. All of them are for x86-64.
 
 System	File	How to install it
 Fedora 44 or newer	.rpm	sudo dnf install ./XylarBlox-v*-x86_64.rpm
@@ -31,9 +31,7 @@ Linux, by hand	.tar.gz	Unpack it and run bin/xylarblox. Needs GTK 4.18 and libad
 
 Then start XylarBlox and press Get Roblox.
 
-FreeBSD: Experimental support is available on amd64 through the Linuxulator setup.
-
-macOS: Platform support and installation instructions are not yet documented.
+On FreeBSD amd64, see the experimental Linuxulator setup.
 
 A .deb for Ubuntu 24.04, Linux Mint 22 and newer comes with the next release. Until then, use the AppImage there.
 
@@ -55,18 +53,18 @@ Topo Drift	Contour lines of a landscape that keeps shifting
 White Sakura	A white tree over misty water, with falling petals
 Event Horizon	A black hole and its spinning disk
 Paper Tide	Layers of gray paper moving like waves
-9 video themes	Moving 4K wallpapers: Femme Soule, Marin Kitagawa, Weathering with You, 5 Centimeters per Second, Kyojuro Rengoku, Son Goku, Raphtalia, Doctor Doom and Mercedes SL65. The videos come from Community-Themes the first time you pick one
-Your own video	Any MP4, WebM or MKV
+9 video themes (Linux)	Moving 4K wallpapers: Femme Soule, Marin Kitagawa, Weathering with You, 5 Centimeters per Second, Kyojuro Rengoku, Son Goku, Raphtalia, Doctor Doom and Mercedes SL65. The videos come from Community-Themes the first time you pick one
+Your own video (Linux)	Any MP4, WebM or MKV
 
 Pick yours in Settings → General → App theme. Right below it, Font → Wide gives titles and buttons a broader look.
 
 Features
 
-Most features are designed for Linux and powered by Rosemary.
+The features below are designed primarily for Linux. Linux-specific features require Rosemary or Linux itself.
 
 Play
 
-Roblox Player and Roblox Studio in one place, installed and updated for you
+Roblox Player and Roblox Studio in one place. On Linux they are installed and updated for you
 Opens Roblox links from your browser, and place files from your file manager
 Search a game from Home, paste a link, or jump back into a recent one
 Recent servers, with one click to go back
@@ -81,7 +79,7 @@ FPS cap and graphics API or renderer. Frame pacing and a choice of graphics card
 FastFlags editor that knows Roblox's allowlist
 Picks the faster renderer by itself: OpenGL on older built-in AMD graphics, Metal through Vulkan elsewhere
 Gamescope with FSR upscaling: Roblox draws fewer pixels and still fills the screen
-Optional optical flow motion blur for Rosemary and Android. Turn on Gamescope in Settings and set Motion blur to 100 for normal strength or 0 to turn it off. This uses Gamescope's ReShade FX support on X11 or Wayland. It requires a compatible Vulkan driver and can increase GPU load. Android starts outside Gamescope until you sign in. Studio, VR and custom Gamescope wrappers are excluded. A manually selected Gamescope effect takes priority.
+Optional optical flow motion blur for Rosemary and Android on Linux. Turn on Gamescope in Settings and set Motion blur to 100 for normal strength or 0 to turn it off. This uses Gamescope's ReShade FX support on X11 or Wayland. It requires a compatible Vulkan driver and can increase GPU load. Android starts outside Gamescope until you sign in. Studio, VR and custom Gamescope wrappers are excluded. A manually selected Gamescope effect takes priority.
 VKIntox shaders for Rosemary Metal and Android Vulkan. Install VKIntox and its SweetFX package for the launcher presets. Existing enable, sharpness and smoothing preferences carry over. Custom vkBasalt files remain available for reference. Use a VKIntox profile at $XDG_CONFIG_HOME/xylarblox/VKIntox.conf (defaults to ~/.config/xylarblox/VKIntox.conf) or set VKINTOX_CONFIG_FILE for custom effects.
 MangoHud overlay, Feral GameMode and your own launch wrappers
 
@@ -126,7 +124,7 @@ Contributors
 <img src="https://github.com/mrmariixx.png?size=96" width="64" alt=""><br>Mrmariix	<img src="https://github.com/KingAR1000.png?size=96" width="64" alt=""><br>KingAR1000
 <img src="https://github.com/Koulmoir.png?size=96" width="64" alt=""><br>Koulmoir	<img src="https://github.com/usbstarzz-ux.png?size=96" width="64" alt=""><br>usbstarzz-ux
 
-Translations
+Translated by:
 
 Who	Language
 Benja Notto Contrera (KrossStars)	Spanish and Argentine Spanish
@@ -136,10 +134,10 @@ Lutz Müller (Horst12309)	German
 Miki ciaoSonoMichi2022 (michitaliano131l)	Italian
 Cloaker	Turkish
 Credits
-Quadra — the MIT-licensed launcher XylarBlox is based on.
-Rosemary — runs the macOS Roblox client on Linux.
-hypr-motionblur by s1mpl3d — source of the optical flow and directional blur shaders adapted for Gamescope. See the original MIT license.
-GTK and libadwaita — the desktop UI framework.
+hypr-motionblur by s1mpl3d, based on Hypr-DarkWindow by micha4w. XylarBlox adapts the optical flow and directional blur shaders for Gamescope under the original MIT license.
+Quadra, the MIT-licensed launcher XylarBlox is based on
+Rosemary, which runs macOS apps on Linux
+GTK and libadwaita
 License
 
 XylarBlox is licensed under GPL-3.0-only. The parts that come from Quadra keep their MIT license notice.
