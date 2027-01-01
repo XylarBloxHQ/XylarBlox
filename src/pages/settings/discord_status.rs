@@ -1,8 +1,8 @@
-use super::bound_rows::{show_when, switch_row};
+use super::bound_rows::{choice_row, show_when, switch_row};
 #[cfg(target_os = "linux")]
 use super::discord_access::ask_for_discord_access_when_turned_on;
 use crate::localization::tr;
-use crate::state::AppState;
+use crate::state::{AppState, DiscordActivityName};
 use adw::prelude::*;
 
 pub fn discord_group(state: &AppState) -> adw::PreferencesGroup {
@@ -19,6 +19,12 @@ pub fn discord_group(state: &AppState) -> adw::PreferencesGroup {
 
     let group = adw::PreferencesGroup::builder().title("Discord").build();
     group.add(&share);
+
+    let name =
+        choice_row::<DiscordActivityName>(state, "discord-activity-name", tr("Activity name"));
+    show_when(&name, state, "discord-rich-presence", |is_on: bool| is_on);
+    group.add(&name);
+
     for (property, title, subtitle) in [
         (
             "discord-shows-game",
@@ -47,5 +53,6 @@ pub fn discord_group(state: &AppState) -> adw::PreferencesGroup {
         }
         group.add(&row);
     }
+
     group
 }
