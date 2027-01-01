@@ -1,145 +1,210 @@
 <div align="center">
 
 <picture>
-<source media="(prefers-color-scheme: light)" srcset="assets/XylarBloxDARK.png">
-<img src="assets/XylarBloxWHITE.png" alt="XylarBlox logo" width="128">
+  <source media="(prefers-color-scheme: light)" srcset="assets/XylarBloxDARK.png">
+  <img src="assets/XylarBloxWHITE.png" alt="XylarBlox logo" width="128">
 </picture>
 
-XylarBlox
+# XylarBlox
 
-Roblox and Roblox Studio on Linux, FreeBSD and macOS, with a launcher you'll want to look at.
+**Roblox and Roblox Studio on Linux, with a launcher you'll want to look at.**<br>
+FreeBSD and macOS support is experimental.
 
-![Release](https://img.shields.io/badge/release-latest-111111?style=for-the-badge) ![License](https://img.shields.io/badge/license-GPL--3.0-111111?style=for-the-badge) ![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20FreeBSD%20%7C%20macOS-111111?style=for-the-badge) ![Performance](https://img.shields.io/badge/performance-benchmarks-111111?style=for-the-badge) ![Discord](https://img.shields.io/badge/discord-join-111111?style=for-the-badge&logo=discord&logoColor=white)
+[![Release](https://img.shields.io/github/v/release/XylarBloxHQ/XylarBlox?style=for-the-badge&color=111111)](https://github.com/XylarBloxHQ/XylarBlox/releases/latest)
+[![License](https://img.shields.io/badge/license-GPL--3.0-111111?style=for-the-badge)](LICENSE)
+[![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20FreeBSD%20%7C%20macOS-111111?style=for-the-badge)](#install)
+[![Performance](https://img.shields.io/badge/performance-benchmarks-111111?style=for-the-badge)](docs/performance.md)
+[![Discord](https://img.shields.io/badge/discord-join-111111?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/CQ6Et3Kws7)
 
-Install · Themes · Features · Build · Help
+[Install](#install) · [Themes](#themes) · [Features](#features) · [Build](docs/building.md) · [Help](#help) · [Contributing](#contributing)
 
 <img src="assets/screenshots/launcher.png" alt="The XylarBlox home page and settings" width="860">
 
 </div>
 
-On Linux, XylarBlox downloads the macOS Roblox client, keeps it up to date and runs it through Rosemary. You press one button and play.
+On Linux, XylarBlox downloads the macOS Roblox client, keeps it up to date and runs it through [Rosemary](https://github.com/microlift/rosemary). You press one button and play.
 
-Install
+## Install
 
-Download the file for your system from the latest release. All of them are for x86-64.
+1. Download the file for your system from the [latest release](https://github.com/XylarBloxHQ/XylarBlox/releases/latest). All of them are for x86-64.
+2. Install it with the command below.
+3. Start XylarBlox and press **Get Roblox**.
 
-System	File	How to install it
-Fedora 44 or newer	.rpm	sudo dnf install ./XylarBlox-v*-x86_64.rpm
-Arch, CachyOS, EndeavourOS and Manjaro	.pkg.tar.zst	sudo pacman -U ./XylarBlox-v*-x86_64.pkg.tar.zst
-Ubuntu, Linux Mint and most other distributions	.AppImage	chmod +x XylarBlox-v*.AppImage, then open it
-Linux, by hand	.tar.gz	Unpack it and run bin/xylarblox. Needs GTK 4.18 and libadwaita 1.9
+| System | File | How to install it |
+| --- | --- | --- |
+| Fedora 44 or newer | `.rpm` | `sudo dnf install ./XylarBlox-v*-x86_64.rpm` |
+| Arch, CachyOS, EndeavourOS, Manjaro | `.pkg.tar.zst` | `sudo pacman -U ./XylarBlox-v*-x86_64.pkg.tar.zst` |
+| Ubuntu 24.04, Linux Mint 22 or newer | `.deb` | `sudo apt install ./XylarBlox-v*-amd64.deb` |
+| Most other distributions | `.AppImage` | `chmod +x XylarBlox-v*.AppImage`, then open it |
+| Linux, by hand | `.tar.gz` | Unpack it and run `bin/xylarblox`. Needs GTK 4.18 and libadwaita 1.9 |
 
-Then start XylarBlox and press Get Roblox.
+**Gentoo:** [compile XylarBlox and Rosemary for your own processor](docs/gentoo.md) with one command.
 
-On FreeBSD amd64, see the experimental Linuxulator setup.
+**Flatpak and Nix:** [build it yourself](docs/building.md).
 
-A .deb for Ubuntu 24.04, Linux Mint 22 and newer comes with the next release. Until then, use the AppImage there.
+### Experimental platforms
 
-On Gentoo, you can compile XylarBlox and Rosemary for your own processor with one command.
+- **FreeBSD (amd64):** download the `FreeBSD-amd64-Linuxulator.tar.gz` file and follow the [Linuxulator setup](docs/freebsd.md). It runs the Linux build, and we haven't tested it on FreeBSD yet.
+- **macOS 15 or newer:** releases don't include a macOS download yet. You can [build it on a Mac](build/macos/README.md), but it still needs testing on real hardware.
 
-You can also build it yourself as a Flatpak or with Nix.
+## Themes
 
-Themes
+Seven drawn looks everywhere, plus nine video themes on Linux. The motion pauses while you play and follows your system's reduced animation setting.
 
-Seven drawn looks everywhere, plus 9 video themes on Linux from the next release. The motion pauses while you play and follows your system's reduced animation setting.
+<div align="center">
+  <img src="assets/screenshots/themes.webp" alt="The XylarBlox themes side by side" width="860">
+</div>
 
-<img src="assets/screenshots/themes.webp" alt="The XylarBlox themes side by side" width="860">
+| Theme | What it looks like |
+| --- | --- |
+| **Monochrome** | Black and white, with lines that draw themselves in |
+| **Mac Tahoe** | Light glass over a gray grid |
+| **Noctalia** | Midnight blue with lilac accents |
+| **Topo Drift** | Contour lines of a landscape that keeps shifting |
+| **White Sakura** | A white tree over misty water, with falling petals |
+| **Event Horizon** | A black hole and its spinning disk |
+| **Paper Tide** | Layers of gray paper moving like waves |
+| **Video themes** (Linux) | Moving 4K wallpapers, downloaded from [Community-Themes](https://github.com/XylarBloxHQ/Community-Themes) the first time you pick one |
+| **Your own video** (Linux) | Any MP4, WebM or MKV |
 
-Theme	What it looks like
-Monochrome	Black and white, with lines that draw themselves in
-Mac Tahoe	Light glass over a gray grid
-Noctalia	Midnight blue with lilac accents
-Topo Drift	Contour lines of a landscape that keeps shifting
-White Sakura	A white tree over misty water, with falling petals
-Event Horizon	A black hole and its spinning disk
-Paper Tide	Layers of gray paper moving like waves
-9 video themes (Linux)	Moving 4K wallpapers: Femme Soule, Marin Kitagawa, Weathering with You, 5 Centimeters per Second, Kyojuro Rengoku, Son Goku, Raphtalia, Doctor Doom and Mercedes SL65. The videos come from Community-Themes the first time you pick one
-Your own video (Linux)	Any MP4, WebM or MKV
+<details>
+<summary><b>The nine video themes</b></summary>
+<br>
 
-Pick yours in Settings → General → App theme. Right below it, Font → Wide gives titles and buttons a broader look.
+Femme Soule · Marin Kitagawa · Weathering with You · 5 Centimeters per Second · Kyojuro Rengoku · Son Goku · Raphtalia · Doctor Doom · Mercedes SL65
 
-Features
+</details>
 
-The features below are designed primarily for Linux. Linux-specific features require Rosemary or Linux itself.
+Pick yours in **Settings → General → App theme**. Right below it, **Font → Wide** gives titles and buttons a broader look.
 
-Play
+## Features
 
-Roblox Player and Roblox Studio in one place. On Linux they are installed and updated for you
-Opens Roblox links from your browser, and place files from your file manager
-Search a game from Home, paste a link, or jump back into a recent one
-Recent servers, with one click to go back
-Several accounts, each with its own sign-in and files, side by side if you like
-Controllers: see which ones are connected, give Roblox access to them and set a deadzone for sticks that drift
-VR through OpenXR
+Most features are made for Linux and need Rosemary or Linux itself.
 
-Tune
+### Play
 
-Performance boost: runs Roblox on your separate graphics card at the fastest power profile, and tells you what it does on your PC
-FPS cap and graphics API or renderer. Frame pacing and a choice of graphics card
-FastFlags editor that knows Roblox's allowlist
-Picks the faster renderer by itself: OpenGL on older built-in AMD graphics, Metal through Vulkan elsewhere
-Gamescope with FSR upscaling: Roblox draws fewer pixels and still fills the screen
-Optional optical flow motion blur for Rosemary and Android on Linux. Turn on Gamescope in Settings and set Motion blur to 100 for normal strength or 0 to turn it off. This uses Gamescope's ReShade FX support on X11 or Wayland. It requires a compatible Vulkan driver and can increase GPU load. Android starts outside Gamescope until you sign in. Studio, VR and custom Gamescope wrappers are excluded. A manually selected Gamescope effect takes priority.
-VKIntox shaders for Rosemary Metal and Android Vulkan. Install VKIntox and its SweetFX package for the launcher presets. Existing enable, sharpness and smoothing preferences carry over. Custom vkBasalt files remain available for reference. Use a VKIntox profile at $XDG_CONFIG_HOME/xylarblox/VKIntox.conf (defaults to ~/.config/xylarblox/VKIntox.conf) or set VKINTOX_CONFIG_FILE for custom effects.
-MangoHud overlay, Feral GameMode and your own launch wrappers
+- Roblox Player and Roblox Studio in one place. On Linux they are installed and updated for you
+- The Android version of Roblox on Linux, with its own settings
+- Opens Roblox links from your browser, and place files from your file manager
+- Search a game from Home, paste a link, or jump back into a recent one
+- Go back to a recent server with one click
+- Several accounts, each with its own sign-in and files, side by side if you like
+- Controllers: see which ones are connected, give Roblox access to them and set a deadzone for sticks that drift
+- VR through OpenXR
 
-Build
+### Tune
 
-Connect Claude Code, Codex, Cursor and other AI tools to Roblox Studio through its MCP server (needs the next Rosemary)
+- Performance boost: runs Roblox on your separate graphics card at the fastest power profile, and tells you what it does on your PC
+- FPS cap, graphics API or renderer, frame pacing and graphics card selection
+- Picks the faster renderer by itself: OpenGL on older built-in AMD graphics, Metal through Vulkan elsewhere
+- FastFlags editor that knows Roblox's allowlist
+- Gamescope with FSR upscaling: Roblox draws fewer pixels and still fills the screen
+- Optional motion blur and [VKIntox](https://github.com/VKIntox/VKIntox) shaders
+- MangoHud overlay, Feral GameMode and your own launch wrappers
 
-Make it yours
+We publish our [benchmarks](docs/performance.md), including the results we lose.
 
-Custom sounds, cursors, fonts and textures. The classic Roblox footsteps and pointers are available
-Android shares the Mods font and pointer controls. For individual files, open Your files in the Android Mods page and mirror the APK path beneath assets/, for example content/textures/Cursors/KeyboardMouse/ArrowCursor.png. Files in this folder take priority over presets. The APK stays unchanged.
-Mods are switched off automatically if they make Roblox crash
-Discord status, playtime counter and system tray
-English and Italian, and from the next release German, Polish, Turkish, Spanish and Argentine Spanish. Gubbyglish and UwUish too, if you must
-Search the settings to find any option
+<details>
+<summary><b>Motion blur setup</b></summary>
+<br>
 
-Stay private (all optional, in Settings → Privacy)
+Optical flow motion blur works with Rosemary and Android on Linux. Turn on **Gamescope** in Settings and set **Motion blur** to `100` for normal strength, or `0` to turn it off.
 
-Hide your personal files from Roblox, which can otherwise see your whole disk
-Block Roblox's telemetry and crash-report servers, voice chat or any address you choose
-Cut Roblox off from your keyring, SSH keys and other desktop services, and stop it leaving memory dumps
-Ask before a website opens Roblox
-Keep no server history, and clean up after every session or sign out
-Lock XylarBlox's folders so other accounts on your computer can't read them
-Diagnostics archives leave out cookies and join tickets
+- It uses Gamescope's ReShade FX support on X11 or Wayland, needs a compatible Vulkan driver and can increase GPU load.
+- Android starts outside Gamescope until you sign in.
+- Studio, VR and custom Gamescope wrappers are excluded.
+- A Gamescope effect that you select yourself takes priority.
 
-The privacy policy lists every service XylarBlox contacts.
+</details>
 
-Help
-Ask on Discord.
-Found a bug? Create an archive in Settings → General with the diagnostics button and attach it to an issue.
-Looking for logs or mods? See where XylarBlox keeps its files.
-Trying the Custom Roblox UI beta? See what it does and what it can't do.
-Contributing
+<details>
+<summary><b>VKIntox shader setup</b></summary>
+<br>
 
-Read CONTRIBUTING.md and the AI usage policy first, then follow the build guide.
+VKIntox shaders work with Rosemary Metal and Android Vulkan. Install VKIntox and its SweetFX package to use the launcher presets. Your existing enable, sharpness and smoothing preferences carry over, and custom vkBasalt files remain available for reference.
 
-Want XylarBlox in your language? Translate it on Crowdin, no coding needed.
+For custom effects, put a profile in `$XDG_CONFIG_HOME/xylarblox/VKIntox.conf` (by default `~/.config/xylarblox/VKIntox.conf`) or set `VKINTOX_CONFIG_FILE`.
 
-Contributors
-	
-<img src="https://github.com/mrmariixx.png?size=96" width="64" alt=""><br>Mrmariix	<img src="https://github.com/KingAR1000.png?size=96" width="64" alt=""><br>KingAR1000
-<img src="https://github.com/Koulmoir.png?size=96" width="64" alt=""><br>Koulmoir	<img src="https://github.com/usbstarzz-ux.png?size=96" width="64" alt=""><br>usbstarzz-ux
+</details>
 
-Translated by:
+### Build
 
-Who	Language
-Benja Notto Contrera (KrossStars)	Spanish and Argentine Spanish
-May<3 (mayonezzexe)	Polish
-Ninjas Dibo (ItzMulti)	German
-Lutz Müller (Horst12309)	German
-Miki ciaoSonoMichi2022 (michitaliano131l)	Italian
-Cloaker	Turkish
-Credits
-hypr-motionblur by s1mpl3d, based on Hypr-DarkWindow by micha4w. XylarBlox adapts the optical flow and directional blur shaders for Gamescope under the original MIT license.
-Quadra, the MIT-licensed launcher XylarBlox is based on
-Rosemary, which runs macOS apps on Linux
-GTK and libadwaita
-License
+- Connect Claude Code, Codex, Cursor and other AI tools to Roblox Studio through its MCP server (needs the next Rosemary)
 
-XylarBlox is licensed under GPL-3.0-only. The parts that come from Quadra keep their MIT license notice.
+### Make it yours
+
+- Custom sounds, cursors, fonts and textures, including the classic Roblox footsteps and pointers
+- Mods are switched off automatically if they make Roblox crash
+- Discord status, playtime counter and system tray
+- English, Italian, German, Polish, Turkish, Spanish and Argentine Spanish. Gubbyglish and UwUish too, if you must
+- Search the settings to find any option
+
+<details>
+<summary><b>Custom files on Android</b></summary>
+<br>
+
+Android shares the **Mods** font and pointer controls. To replace single files, open **Your files** in the Android Mods page and mirror the APK path beneath `assets/`, for example `content/textures/Cursors/KeyboardMouse/ArrowCursor.png`. Your files take priority over presets, and the APK stays unchanged.
+
+</details>
+
+### Stay private
+
+All optional, in **Settings → Privacy**.
+
+- Hide your personal files from Roblox, which can otherwise see your whole disk
+- Block Roblox's telemetry and crash-report servers, voice chat or any address you choose
+- Cut Roblox off from your keyring, SSH keys and other desktop services, and stop it leaving memory dumps
+- Ask before a website opens Roblox
+- Keep no server history, and clean up or sign out after every session
+- Lock XylarBlox's folders so other accounts on your computer can't read them
+- Diagnostics archives leave out cookies and join tickets
+
+The [privacy policy](PRIVACY.md) lists every service XylarBlox contacts.
+
+## Help
+
+- Ask on [Discord](https://discord.gg/CQ6Et3Kws7).
+- Found a bug? Create an archive in **Settings → General** with the diagnostics button and attach it to an [issue](https://github.com/XylarBloxHQ/XylarBlox/issues).
+- Looking for logs or mods? See [where XylarBlox keeps its files](docs/files.md).
+- Trying the Custom Roblox UI beta? See [what it does and what it can't do](docs/custom-ui.md).
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [AI usage policy](AI_USAGE_POLICY.md) first, then follow the [build guide](docs/building.md).
+
+Want XylarBlox in your language? [Translate it on Crowdin](https://crowdin.com/project/xylarblox), no coding needed.
+
+## Contributors
+
+<table>
+  <tr>
+    <td align="center"><a href="https://github.com/mrmariixx"><img src="https://github.com/mrmariixx.png?size=96" width="64" alt=""><br><b>Mrmariix</b></a></td>
+    <td align="center"><a href="https://github.com/KingAR1000"><img src="https://github.com/KingAR1000.png?size=96" width="64" alt=""><br><b>KingAR1000</b></a></td>
+    <td align="center"><a href="https://github.com/Koulmoir"><img src="https://github.com/Koulmoir.png?size=96" width="64" alt=""><br><b>Koulmoir</b></a></td>
+    <td align="center"><a href="https://github.com/usbstarzz-ux"><img src="https://github.com/usbstarzz-ux.png?size=96" width="64" alt=""><br><b>usbstarzz-ux</b></a></td>
+  </tr>
+</table>
+
+### Translators
+
+| Who | Language |
+| --- | --- |
+| [Benja Notto Contrera (KrossStars)](https://crowdin.com/profile/KrossStars) | Spanish and Argentine Spanish |
+| [May&lt;3 (mayonezzexe)](https://crowdin.com/profile/mayonezzexe) | Polish |
+| [Ninjas Dibo (ItzMulti)](https://crowdin.com/profile/ItzMulti) | German |
+| [Lutz Müller (Horst12309)](https://crowdin.com/profile/Horst12309) | German |
+| [Miki ciaoSonoMichi2022 (michitaliano131l)](https://crowdin.com/profile/michitaliano131l) | Italian |
+| [Cloaker](https://crowdin.com/profile/Cloaker) | Turkish |
+
+## Credits
+
+- [Quadra](https://github.com/QuadraHQ/Quadra), the MIT-licensed launcher XylarBlox is based on
+- [Rosemary](https://github.com/microlift/rosemary), which runs macOS apps on Linux
+- [hypr-motionblur](https://github.com/s1mpl3d/hypr-motionblur) by [s1mpl3d](https://github.com/s1mpl3d), based on Hypr-DarkWindow by micha4w. XylarBlox adapts its optical flow and directional blur shaders for Gamescope under the [original MIT license](gamescope/LICENSE-hypr-motionblur)
+- [GTK](https://gtk.org) and [libadwaita](https://gnome.pages.gitlab.gnome.org/libadwaita/)
+
+## License
+
+XylarBlox is licensed under [GPL-3.0-only](LICENSE). The parts that come from Quadra keep their [MIT license notice](LICENSE-QUADRA), and so does the signature check that comes from Tetra.
 
 XylarBlox isn't affiliated with or endorsed by Roblox Corporation.
