@@ -44,7 +44,7 @@ fn recent_games(state: &AppState) -> gtk::Box {
         for game in &recent {
             let card = card(state, "", &game.title(), None);
             joins_game(&card.button, state, game.place_id);
-            cards.insert(game.place_id, card.picture.clone());
+            cards.insert(game.place_id, card.picture.downgrade());
             buttons.push(card);
         }
         let place_ids: Vec<u64> = recent.iter().map(|game| game.place_id).collect();
@@ -53,7 +53,7 @@ fn recent_games(state: &AppState) -> gtk::Box {
             move || experiences::icons_of_places(&place_ids),
             move |icons| {
                 for (place_id, url) in icons.unwrap_or_default() {
-                    if let Some(picture) = cards.get(&place_id) {
+                    if let Some(picture) = cards.get(&place_id).and_then(glib::WeakRef::upgrade) {
                         picture.show(&url);
                     }
                 }

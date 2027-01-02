@@ -17,7 +17,7 @@ use crate::localization::tr;
 use crate::pages::home::home_page;
 use crate::pages::servers::servers_page;
 use crate::pages::settings::settings_page;
-use crate::state::{AppState, Client, LaunchMode, Runtime};
+use crate::state::{AppState, Client, LaunchMode};
 use crate::utils::show_only_while_roblox_is_selected;
 use adw::{Application, ApplicationWindow, ToolbarView, ViewStack, prelude::*};
 use gtk::glib;
@@ -536,10 +536,6 @@ fn prepare_window(window: &ApplicationWindow, state: &AppState, pages: &ViewStac
     window.set_content(Some(&backdrop));
 }
 
-fn defer_window_content(runtime: Runtime, client: Client) -> bool {
-    runtime == Runtime::Android && client == Client::Player
-}
-
 fn window(app: &Application, state: &AppState, pages: &ViewStack) -> ApplicationWindow {
     let window = ApplicationWindow::builder()
         .application(app)
@@ -549,17 +545,13 @@ fn window(app: &Application, state: &AppState, pages: &ViewStack) -> Application
         .hide_on_close(true)
         .build();
 
-    if defer_window_content(state.runtime(), state.selected_client()) {
-        window.connect_show(glib::clone!(
-            #[weak]
-            state,
-            #[weak]
-            pages,
-            move |window| prepare_window(window, &state, &pages)
-        ));
-    } else {
-        prepare_window(&window, state, pages);
-    }
+    window.connect_show(glib::clone!(
+        #[weak]
+        state,
+        #[weak]
+        pages,
+        move |window| prepare_window(window, &state, &pages)
+    ));
     show_errors_from(state, &window);
 
     window
@@ -590,14 +582,5 @@ mod tests {
         assert!(keeps_game_alive(&state));
         state.set_client_running(Client::Studio, false);
         assert!(!keeps_game_alive(&state));
-    }
-
-    #[test]
-    fn only_the_android_player_defers_the_launcher_pages() {
-        assert!(defer_window_content(Runtime::Android, Client::Player));
-        assert!(!defer_window_content(Runtime::Android, Client::Studio));
-        for client in Client::ALL {
-            assert!(!defer_window_content(Runtime::Rosemary, client));
-        }
     }
 }

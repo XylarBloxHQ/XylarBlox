@@ -32,15 +32,19 @@ impl Section {
     ) {
         self.show(&loading());
         let turn = self.turn.get();
-        let section = self.clone();
+        let current = self.turn.clone();
+        let content = self.content.downgrade();
         roblox_web::ask(question, move |answer| {
-            if section.turn.get() != turn {
+            if current.get() != turn {
                 return;
             }
-            clear(&section.content);
+            let Some(content) = content.upgrade() else {
+                return;
+            };
+            clear(&content);
             match answer {
-                Ok(answer) => show(&section.content, answer),
-                Err(error) => section.content.append(&message(&format!("{error:#}"))),
+                Ok(answer) => show(&content, answer),
+                Err(error) => content.append(&message(&format!("{error:#}"))),
             }
         });
     }

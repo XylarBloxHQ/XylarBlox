@@ -274,6 +274,11 @@ fn command_for(
     let renderer = launch::renderer_for(state, Client::Player);
     let (fps, sync) = frame_pacing(state, renderer);
     configure_profile(&mut command, account);
+    configure_boost(
+        &mut command,
+        state.performance_boost(),
+        std::env::var("YX_LARGE_PAGES").ok().as_deref(),
+    );
     command
         .env(
             "YX_ALLOW_MICROPHONE",
@@ -301,14 +306,16 @@ fn command_for(
             "YX_VIDEO_MEMORY_LIMIT_MIB",
             state.video_memory_mb().to_string(),
         )
-        .env(
-            "YX_BOOST",
-            if state.performance_boost() { "1" } else { "0" },
-        )
         .env("YX_MENUS", "calm")
         .env("YX_VR", "off")
         .env_remove("YX_READY");
     Ok(command)
+}
+
+fn configure_boost(command: &mut Command, enabled: bool, large_pages: Option<&str>) {
+    command
+        .env("YX_BOOST", if enabled { "1" } else { "0" })
+        .env("YX_LARGE_PAGES", if large_pages == Some("on") { "on" } else { "off" });
 }
 
 fn configure_profile(command: &mut Command, account: &str) {
@@ -375,6 +382,19 @@ pub fn start_playing(state: &AppState, destination: Destination) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn performance_boost_only_requests_large_pages_when_enabled_separately() {
+        for boost in [true, false] {
+            for (requested, expected) in [(None, "off"), (Some("on"), "on"), (Some("off"), "off")] {
+                let mut command = Command::new("unused");
+                configure_boost(&mut command, boost, requested);
+                let value = |name| command.get_envs().find(|(k, _)| *k == name).unwrap().1.unwrap();
+                assert_eq!(value("YX_BOOST"), if boost { "1" } else { "0" });
+                assert_eq!(value("YX_LARGE_PAGES"), expected);
+            }
+        }
+    }
 
     #[test]
     fn rejects_privacy_options_without_a_yx_implementation() {

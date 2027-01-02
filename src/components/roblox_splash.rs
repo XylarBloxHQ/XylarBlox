@@ -68,7 +68,8 @@ pub fn show_splash_when_roblox_starts(app: &adw::Application, state: &AppState) 
 
 #[cfg(target_env = "gnu")]
 fn reclaim_after_splash(state: &AppState) -> bool {
-    state.runtime() == crate::state::Runtime::Android && state.is_running(Client::Player)
+    use crate::state::Runtime;
+    state.is_running(Client::Player) && matches!(state.runtime(), Runtime::Android | Runtime::Yx)
 }
 
 fn show_splash(app: &adw::Application) -> gtk::Window {
@@ -347,18 +348,18 @@ mod tests {
 
     #[cfg(target_env = "gnu")]
     #[test]
-    fn only_a_running_android_player_reclaims_the_splash_memory() {
-        let state: AppState = glib::Object::new();
-        state.set_runtime(crate::state::Runtime::Android);
-        assert!(!reclaim_after_splash(&state));
-        state.set_client_running(Client::Player, true);
-        assert!(reclaim_after_splash(&state));
-        state.set_client_running(Client::Player, false);
-        state.set_client_running(Client::Studio, true);
-        assert!(!reclaim_after_splash(&state));
-        state.set_runtime(crate::state::Runtime::Rosemary);
-        state.set_client_running(Client::Player, true);
-        assert!(!reclaim_after_splash(&state));
+    fn android_and_yx_players_reclaim_the_splash_memory() {
+        use crate::state::Runtime;
+        for runtime in [Runtime::Android, Runtime::Yx, Runtime::Rosemary] {
+            let state: AppState = glib::Object::new();
+            state.set_runtime(runtime);
+            assert!(!reclaim_after_splash(&state));
+            state.set_client_running(Client::Player, true);
+            assert_eq!(reclaim_after_splash(&state), runtime != Runtime::Rosemary);
+            state.set_client_running(Client::Player, false);
+            state.set_client_running(Client::Studio, true);
+            assert!(!reclaim_after_splash(&state));
+        }
     }
 
     #[test]

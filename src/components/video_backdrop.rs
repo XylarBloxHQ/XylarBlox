@@ -15,6 +15,7 @@ const GTK_WITHOUT_VIDEO_SUPPORT: &str = "GtkNoMediaFile";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Playback {
     Unloaded,
+    Hidden,
     StillPicture,
     Paused,
     Playing,
@@ -24,6 +25,7 @@ enum Playback {
 struct Surroundings {
     chosen: bool,
     roblox_running: bool,
+    mapped: bool,
     window_active: bool,
     animations: bool,
 }
@@ -32,6 +34,7 @@ impl Surroundings {
     fn playback(self) -> Playback {
         match self {
             Self { chosen: false, .. } => Playback::Unloaded,
+            Self { mapped: false, .. } => Playback::Hidden,
             Self {
                 window_active: true,
                 animations: true,
@@ -63,8 +66,8 @@ impl Projector {
         let playback = Surroundings {
             chosen,
             roblox_running: state.running(),
-            window_active: backdrop.is_mapped()
-                && window_of(backdrop).is_some_and(|window| window.is_active()),
+            mapped: backdrop.is_mapped(),
+            window_active: window_of(backdrop).is_some_and(|window| window.is_active()),
             animations: gtk::Settings::default()
                 .is_none_or(|settings| settings.is_gtk_enable_animations()),
         }
@@ -76,6 +79,10 @@ impl Projector {
                 state.set_video_theme_problem("");
                 state.set_wallpaper_accent("");
                 backdrop.set_opacity(DIMMED_FOR_READABLE_TEXT);
+            }
+            Playback::Hidden => {
+                self.unload();
+                backdrop.set_paintable(None::<&gdk::Paintable>);
             }
             Playback::StillPicture => {
                 if let Some(video) = self.unload() {
@@ -277,6 +284,7 @@ mod tests {
     const EVERYTHING_READY: Surroundings = Surroundings {
         chosen: true,
         roblox_running: false,
+        mapped: true,
         window_active: true,
         animations: true,
     };
@@ -312,5 +320,13 @@ mod tests {
             ..playing_roblox
         };
         assert_eq!(another_theme.playback(), Playback::Unloaded);
+        for roblox_running in [false, true] {
+            let hidden = Surroundings {
+                mapped: false,
+                roblox_running,
+                ..EVERYTHING_READY
+            };
+            assert_eq!(hidden.playback(), Playback::Hidden);
+        }
     }
 }

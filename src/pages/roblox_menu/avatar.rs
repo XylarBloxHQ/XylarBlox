@@ -20,8 +20,8 @@ const TIME_TO_RENDER: Duration = Duration::from_millis(1800);
 const ONE_AT_A_TIME: [u64; 10] = [2, 11, 12, 17, 18, 27, 28, 29, 30, 31];
 const HEADS: [u64; 2] = [17, 79];
 
-#[derive(Clone)]
-struct Wardrobe(Rc<Inner>);
+#[derive(Clone, glib::Downgrade)]
+pub struct Wardrobe(Rc<Inner>);
 
 struct Inner {
     state: AppState,
@@ -113,7 +113,6 @@ impl Wardrobe {
             return;
         };
         let category = self.0.category.get();
-        let wardrobe = self.clone();
         self.0.section.fill(
             move || {
                 Ok((
@@ -121,16 +120,20 @@ impl Wardrobe {
                     avatar::owned(&session, my_id, category)?,
                 ))
             },
-            move |content, (wearing, items)| {
-                wardrobe.0.wearing.replace(wearing);
-                if items.is_empty() {
-                    content.append(&message(tr("You don't have anything here yet.")));
-                    return;
+            glib::clone!(
+                #[weak(rename_to = wardrobe)]
+                self,
+                move |content: &gtk::Box, (wearing, items): (Vec<Item>, Vec<Item>)| {
+                    wardrobe.0.wearing.replace(wearing);
+                    if items.is_empty() {
+                        content.append(&message(tr("You don't have anything here yet.")));
+                        return;
+                    }
+                    content.append(&grid(
+                        items.into_iter().map(|item| wardrobe.item_card(item)),
+                    ));
                 }
-                content.append(&grid(
-                    items.into_iter().map(|item| wardrobe.item_card(item)),
-                ));
-            },
+            ),
         );
     }
 
@@ -139,14 +142,17 @@ impl Wardrobe {
         if self.is_wearing(&item) {
             card.button.add_css_class(WORN);
         }
-        let wardrobe = self.clone();
-        card.button.connect_clicked(move |button| {
-            if item.worn_as.is_some() {
-                wardrobe.toggle(button, &item);
-            } else {
-                wardrobe.wear_outfit(button, item.id);
+        card.button.connect_clicked(glib::clone!(
+            #[weak(rename_to = wardrobe)]
+            self,
+            move |_| {
+                if item.worn_as.is_some() {
+                    wardrobe.toggle(&item);
+                } else {
+                    wardrobe.wear_outfit(item.id);
+                }
             }
-        });
+        ));
         card
     }
 
@@ -160,7 +166,7 @@ impl Wardrobe {
                 .any(|worn| worn.id == item.id)
     }
 
-    fn toggle(&self, button: &gtk::Button, item: &Item) {
+    fn toggle(&self, item: &Item) {
         let wanted = if self.is_wearing(item) {
             without(&self.0.wearing.borrow(), item)
         } else {
@@ -168,7 +174,6 @@ impl Wardrobe {
         };
         let sent = wanted.clone();
         self.change(
-            button,
             move |session| avatar::wear(session, &sent),
             move |wardrobe| {
                 wardrobe.0.wearing.replace(wanted);
@@ -176,9 +181,8 @@ impl Wardrobe {
         );
     }
 
-    fn wear_outfit(&self, button: &gtk::Button, outfit_id: u64) {
+    fn wear_outfit(&self, outfit_id: u64) {
         self.change(
-            button,
             move |session| avatar::wear_outfit(session, outfit_id),
             |_| {},
         );
@@ -186,7 +190,6 @@ impl Wardrobe {
 
     fn change(
         &self,
-        button: &gtk::Button,
         change: impl FnOnce(&Session) -> anyhow::Result<()> + Send + 'static,
         when_changed: impl FnOnce(&Self) + 'static,
     ) {
@@ -194,35 +197,46 @@ impl Wardrobe {
             return;
         };
         self.0.section.content.set_sensitive(false);
-        let wardrobe = self.clone();
-        let button = button.clone();
         roblox_web::ask(
             move || change(&session),
-            move |changed| {
-                wardrobe.0.section.content.set_sensitive(true);
-                match changed {
-                    Ok(()) => {
-                        when_changed(&wardrobe);
-                        wardrobe.show_category();
-                        glib::timeout_add_local_once(TIME_TO_RENDER, move || {
-                            wardrobe.refresh_preview();
-                        });
+            glib::clone!(
+                #[weak(rename_to = wardrobe)]
+                self,
+                move |changed| {
+                    wardrobe.0.section.content.set_sensitive(true);
+                    match changed {
+                        Ok(()) => {
+                            when_changed(&wardrobe);
+                            wardrobe.show_category();
+                            glib::timeout_add_local_once(
+                                TIME_TO_RENDER,
+                                glib::clone!(
+                                    #[weak]
+                                    wardrobe,
+                                    move || wardrobe.refresh_preview()
+                                ),
+                            );
+                        }
+                        Err(error) => say(&wardrobe.0.section.content, &format!("{error:#}")),
                     }
-                    Err(error) => say(&button, &format!("{error:#}")),
                 }
-            },
+            ),
         );
     }
 
     fn refresh_preview(&self) {
         let my_id = self.0.state.roblox_people().me.id;
-        let preview = self.0.preview.clone();
+        let preview = &self.0.preview;
         roblox_web::ask(
             move || avatar::picture_url(my_id),
-            move |url| match url {
-                Ok(url) => preview.show(&url),
-                Err(error) => eprintln!("Couldn't show your avatar: {error:#}"),
-            },
+            glib::clone!(
+                #[weak]
+                preview,
+                move |url: anyhow::Result<String>| match url {
+                    Ok(url) => preview.show(&url),
+                    Err(error) => eprintln!("Couldn't show your avatar: {error:#}"),
+                }
+            ),
         );
     }
 }
@@ -274,6 +288,27 @@ mod tests {
 
     fn ids(items: &[Item]) -> Vec<u64> {
         items.iter().map(|item| item.id).collect()
+    }
+
+    #[test]
+    #[ignore = "requires a graphical display"]
+    fn closing_the_wardrobe_releases_its_cards_and_preview() {
+        adw::init().unwrap();
+        let wardrobe = Wardrobe(Rc::new(Inner {
+            state: glib::Object::new(),
+            category: Cell::new(Category::Wearing),
+            wearing: RefCell::default(),
+            section: Section::new(),
+            preview: remote_picture("", 32, 32, "preview-picture"),
+        }));
+        let card = wardrobe.item_card(item(1, 11));
+        let picture = card.picture.downgrade();
+        let preview = wardrobe.0.preview.downgrade();
+        wardrobe.0.section.content.append(&grid([card]));
+        assert!(picture.upgrade().is_some());
+        drop(wardrobe);
+        assert!(picture.upgrade().is_none());
+        assert!(preview.upgrade().is_none());
     }
 
     #[test]

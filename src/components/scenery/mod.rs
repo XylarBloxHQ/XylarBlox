@@ -11,7 +11,7 @@ use contours::Contours;
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use paper_waves::PaperWaves;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -96,58 +96,80 @@ pub fn scenery_backdrop(state: &AppState) -> gtk::Picture {
         .can_target(false)
         .build();
     let shown = Rc::new(Cell::new(None));
-    state.follow_properties(
-        &["theme"],
-        glib::clone!(
-            #[weak]
-            backdrop,
-            #[strong]
-            shown,
-            move |state| {
-                let scenery = state.theme().scenery();
-                if shown.replace(scenery) == scenery {
-                    return;
-                }
-                backdrop.set_paintable(None::<&gdk::Paintable>);
-                if let Some(scenery) = scenery {
-                    glib::spawn_future_local(animate(
-                        backdrop.downgrade(),
-                        state.downgrade(),
-                        shown.clone(),
-                        scenery,
-                    ));
+    let task: Rc<RefCell<Option<glib::JoinHandle<()>>>> = Rc::default();
+    let seconds = Rc::new(Cell::new(SECONDS_BEFORE_FIRST_FRAME));
+    let update = glib::clone!(
+        #[weak]
+        backdrop,
+        #[strong]
+        shown,
+        #[strong]
+        task,
+        #[strong]
+        seconds,
+        move |state: &AppState| {
+            let scenery = state.theme().scenery();
+            let changed = shown.replace(scenery) != scenery;
+            if changed || !backdrop.is_mapped() {
+                if let Some(task) = task.borrow_mut().take() {
+                    task.abort();
                 }
             }
-        ),
+            if changed {
+                seconds.set(SECONDS_BEFORE_FIRST_FRAME);
+                backdrop.set_paintable(None::<&gdk::Paintable>);
+            }
+            let idle = task.borrow().is_none();
+            if backdrop.is_mapped()
+                && idle
+                && let Some(scenery) = scenery
+            {
+                task.replace(Some(glib::spawn_future_local(animate(
+                    backdrop.downgrade(),
+                    state.downgrade(),
+                    seconds.clone(),
+                    scenery,
+                ))));
+            }
+        }
     );
+    state.follow_properties(&["theme"], update.clone());
+    backdrop.connect_map(glib::clone!(
+        #[weak]
+        state,
+        #[strong]
+        update,
+        move |_| update(&state)
+    ));
+    backdrop.connect_unmap(move |_| {
+        if let Some(task) = task.borrow_mut().take() {
+            task.abort();
+        }
+    });
     backdrop
 }
 
 async fn animate(
     backdrop: glib::WeakRef<gtk::Picture>,
     state: glib::WeakRef<AppState>,
-    shown: Rc<Cell<Option<Scenery>>>,
+    seconds: Rc<Cell<f64>>,
     scenery: Scenery,
 ) {
     let mut scene = scenery.scene();
-    let mut seconds = SECONDS_BEFORE_FIRST_FRAME;
     let mut last_frame: Option<Frame> = None;
     let mut last_drawn = Instant::now();
     loop {
         let Some(size) = size_once_visible(&backdrop).await else {
             return;
         };
-        if shown.get() != Some(scenery) {
-            return;
-        }
         let started = Instant::now();
         let moving = should_move(&backdrop, &state);
         if moving {
-            seconds += (started - last_drawn).min(LONGEST_STEP).as_secs_f64();
+            seconds.set(seconds.get() + (started - last_drawn).min(LONGEST_STEP).as_secs_f64());
         }
         last_drawn = started;
 
-        let frame = Frame::covering(size.0, size.1, size.2, seconds);
+        let frame = Frame::covering(size.0, size.1, size.2, seconds.get());
         if moving || last_frame.is_none_or(|last| !last.has_size_of(&frame)) {
             let drawing = gio::spawn_blocking(move || {
                 let texture = drawn(scene.as_mut(), &frame);
@@ -158,9 +180,6 @@ async fn animate(
             };
             scene = returned;
             last_frame = Some(frame);
-            if shown.get() != Some(scenery) {
-                return;
-            }
             if let Some(backdrop) = backdrop.upgrade() {
                 backdrop.set_paintable(Some(&texture));
             }
@@ -246,6 +265,52 @@ mod tests {
         let frame = Frame::covering(3840, 2160, 2, 0.0);
         assert!((frame.width * frame.height) as f64 <= MOST_PIXELS * 1.01);
         assert!((frame.width as f64 / frame.height as f64 - 16.0 / 9.0).abs() < 0.01);
+    }
+
+    #[test]
+    #[ignore = "requires a graphical display"]
+    fn a_hidden_backdrop_stops_and_redraws_when_shown_again() {
+        gtk::init().unwrap();
+        let state: AppState = glib::Object::new();
+        state.set_theme(crate::theme::Theme::EventHorizon);
+        let backdrop = scenery_backdrop(&state);
+        let window = gtk::Window::builder()
+            .default_width(320)
+            .default_height(240)
+            .child(&backdrop)
+            .build();
+
+        glib::MainContext::default().block_on(async {
+            assert!(backdrop.paintable().is_none());
+            window.present();
+            let first = wait_for_drawing(&backdrop, None).await;
+
+            window.set_visible(false);
+            assert!(!backdrop.is_mapped());
+            let preview = backdrop.paintable().unwrap();
+            assert_eq!(preview, first);
+            glib::timeout_future(Duration::from_millis(300)).await;
+            assert_eq!(backdrop.paintable().as_ref(), Some(&preview));
+
+            window.present();
+            wait_for_drawing(&backdrop, Some(&preview)).await;
+            window.close();
+        });
+    }
+
+    async fn wait_for_drawing(
+        backdrop: &gtk::Picture,
+        previous: Option<&gdk::Paintable>,
+    ) -> gdk::Paintable {
+        for _ in 0..100 {
+            if let Some(frame) = backdrop.paintable()
+                && Some(&frame) != previous
+            {
+                return frame;
+            }
+            glib::timeout_future(Duration::from_millis(30)).await;
+        }
+        panic!("no new scenery frame");
     }
 
     #[test]

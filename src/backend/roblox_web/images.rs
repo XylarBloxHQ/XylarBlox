@@ -1,8 +1,9 @@
 use super::request::test_server;
 use anyhow::{Context, ensure};
+use gtk::gdk::prelude::TextureExt;
 use gtk::{gdk, glib};
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::LazyLock;
 use std::thread;
 use std::time::Duration;
@@ -10,10 +11,46 @@ use std::time::Duration;
 const DOWNLOADS_AT_ONCE: usize = 6;
 const LARGEST_IMAGE: u64 = 8 * 1024 * 1024;
 const MOST_REMEMBERED_IMAGES: usize = 400;
+const MOST_REMEMBERED_PIXELS: u64 = 8 * 1024 * 1024;
 const PAUSE_BEFORE_ASKING_AGAIN: Duration = Duration::from_millis(700);
 const IMAGE_HOST: &str = ".rbxcdn.com";
 
 type Waiting = Box<dyn FnOnce(&gdk::Texture)>;
+
+#[derive(Default)]
+struct ImageCache {
+    recent: VecDeque<(String, gdk::Texture)>,
+    pixels: u64,
+}
+
+fn pixels(texture: &gdk::Texture) -> u64 {
+    texture.width() as u64 * texture.height() as u64
+}
+
+impl ImageCache {
+    fn get(&mut self, url: &str) -> Option<gdk::Texture> {
+        let index = self.recent.iter().position(|(key, _)| key == url)?;
+        let entry = self.recent.remove(index)?;
+        let texture = entry.1.clone();
+        self.recent.push_front(entry);
+        Some(texture)
+    }
+
+    fn remember(&mut self, url: String, texture: &gdk::Texture) {
+        let size = pixels(texture);
+        if size > MOST_REMEMBERED_PIXELS {
+            return;
+        }
+        while self.pixels + size > MOST_REMEMBERED_PIXELS
+            || self.recent.len() >= MOST_REMEMBERED_IMAGES
+        {
+            let (_, oldest) = self.recent.pop_back().unwrap();
+            self.pixels -= pixels(&oldest);
+        }
+        self.pixels += size;
+        self.recent.push_front((url, texture.clone()));
+    }
+}
 
 struct Download {
     url: String,
@@ -36,15 +73,32 @@ static DOWNLOADS: LazyLock<async_channel::Sender<Download>> = LazyLock::new(|| {
 });
 
 thread_local! {
-    static REMEMBERED: RefCell<HashMap<String, gdk::Texture>> = RefCell::default();
+    static REMEMBERED: RefCell<Option<ImageCache>> = RefCell::new(Some(ImageCache::default()));
     static WAITING: RefCell<HashMap<String, Vec<Waiting>>> = RefCell::default();
+}
+
+pub fn follow_game(state: &crate::state::AppState) {
+    state.follow_properties(&["running"], |state| {
+        REMEMBERED.replace((!state.running()).then(ImageCache::default));
+    });
+}
+
+fn deliver(url: String, texture: &gdk::Texture, waiting: Vec<Waiting>) {
+    REMEMBERED.with_borrow_mut(|cache| {
+        if let Some(cache) = cache {
+            cache.remember(url, texture);
+        }
+    });
+    for show in waiting {
+        show(texture);
+    }
 }
 
 pub fn show(url: &str, when_ready: impl FnOnce(&gdk::Texture) + 'static) {
     if url.is_empty() {
         return;
     }
-    if let Some(texture) = REMEMBERED.with_borrow(|images| images.get(url).cloned()) {
+    if let Some(texture) = REMEMBERED.with_borrow_mut(|cache| cache.as_mut()?.get(url)) {
         when_ready(&texture);
         return;
     }
@@ -69,17 +123,7 @@ pub fn show(url: &str, when_ready: impl FnOnce(&gdk::Texture) + 'static) {
             .with_borrow_mut(|waiting| waiting.remove(&url))
             .unwrap_or_default();
         match image {
-            Ok(Ok(texture)) => {
-                REMEMBERED.with_borrow_mut(|images| {
-                    if images.len() >= MOST_REMEMBERED_IMAGES {
-                        images.clear();
-                    }
-                    images.insert(url, texture.clone());
-                });
-                for show in waiting {
-                    show(&texture);
-                }
-            }
+            Ok(Ok(texture)) => deliver(url, &texture, waiting),
             Ok(Err(error)) => eprintln!("Couldn't show a Roblox picture: {error:#}"),
             Err(_) => {}
         }
@@ -116,7 +160,64 @@ fn is_from_roblox(url: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::is_from_roblox;
+    use super::*;
+    use gtk::prelude::*;
+
+    fn picture(side: usize) -> gdk::Texture {
+        gdk::MemoryTexture::new(
+            side as i32,
+            side as i32,
+            gdk::MemoryFormat::G8,
+            &glib::Bytes::from_owned(vec![0u8; side * side]),
+            side,
+        )
+        .upcast()
+    }
+
+    #[test]
+    fn large_thumbnails_evict_the_least_recently_used_pictures() {
+        let mut cache = ImageCache::default();
+        let texture = picture(1024);
+        for id in 0..8 {
+            cache.remember(id.to_string(), &texture);
+        }
+        assert!(cache.get("0").is_some());
+        cache.remember("8".into(), &texture);
+        assert!(cache.get("1").is_none());
+        assert!(cache.get("0").is_some());
+        assert!(cache.get("8").is_some());
+        assert_eq!(cache.pixels, MOST_REMEMBERED_PIXELS);
+    }
+
+    #[test]
+    fn starting_roblox_releases_images_even_if_more_arrive_during_play() {
+        let state: crate::state::AppState = glib::Object::new();
+        follow_game(&state);
+        let first = picture(2);
+        let reference = first.downgrade();
+        deliver("first".into(), &first, vec![]);
+        drop(first);
+        assert!(reference.upgrade().is_some());
+        state.set_running(true);
+        assert!(reference.upgrade().is_none());
+
+        let late = picture(3);
+        let reference = late.downgrade();
+        let seen = std::rc::Rc::new(std::cell::Cell::new(0));
+        let width = seen.clone();
+        deliver(
+            "late".into(),
+            &late,
+            vec![Box::new(move |t| width.set(t.width()))],
+        );
+        assert_eq!(seen.get(), 3);
+        drop(late);
+        assert!(reference.upgrade().is_none());
+        state.set_running(false);
+        deliver("next".into(), &picture(4), vec![]);
+        show("next", |texture| assert_eq!(texture.width(), 4));
+        state.set_running(true);
+    }
 
     #[test]
     fn only_loads_pictures_from_robloxs_servers() {

@@ -194,6 +194,7 @@ pub fn initialize(state: &AppState) {
         roblox_settings::refresh(state)
     });
     state.connect_notify_local(Some("runtime"), |state, _| refresh(state));
+    roblox_web::images::follow_game(state);
     state.connect_running_notify(|state| {
         if !state.running() {
             state.set_next_account("");
