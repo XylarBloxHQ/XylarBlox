@@ -315,7 +315,14 @@ fn command_for(
 fn configure_boost(command: &mut Command, enabled: bool, large_pages: Option<&str>) {
     command
         .env("YX_BOOST", if enabled { "1" } else { "0" })
-        .env("YX_LARGE_PAGES", if large_pages == Some("on") { "on" } else { "off" });
+        .env(
+            "YX_LARGE_PAGES",
+            if large_pages == Some("on") {
+                "on"
+            } else {
+                "off"
+            },
+        );
 }
 
 fn configure_profile(command: &mut Command, account: &str) {
@@ -389,7 +396,14 @@ mod tests {
             for (requested, expected) in [(None, "off"), (Some("on"), "on"), (Some("off"), "off")] {
                 let mut command = Command::new("unused");
                 configure_boost(&mut command, boost, requested);
-                let value = |name| command.get_envs().find(|(k, _)| *k == name).unwrap().1.unwrap();
+                let value = |name| {
+                    command
+                        .get_envs()
+                        .find(|(k, _)| *k == name)
+                        .unwrap()
+                        .1
+                        .unwrap()
+                };
                 assert_eq!(value("YX_BOOST"), if boost { "1" } else { "0" });
                 assert_eq!(value("YX_LARGE_PAGES"), expected);
             }

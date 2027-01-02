@@ -185,14 +185,12 @@ impl XylarBlox {
     }
 
     pub fn activate(self: &Rc<Self>) {
-        #[cfg(target_os = "linux")]
-        if self.state.roblox_menu_open() && !self.state.is_running(Client::Player) {
-        if self.state.running() {
+        if self.state.is_running(Client::Player) {
             self.show(Page::Settings);
             return;
         }
         #[cfg(target_os = "linux")]
-        if self.state.roblox_menu_open() && !self.state.running() {
+        if self.state.roblox_menu_open() {
             self.custom_ui.present();
             return;
         }

@@ -198,7 +198,7 @@ mod tests {
         deliver("first".into(), &first, vec![]);
         drop(first);
         assert!(reference.upgrade().is_some());
-        state.set_running(true);
+        state.set_client_running(crate::state::Client::Player, true);
         assert!(reference.upgrade().is_none());
 
         let late = picture(3);
@@ -213,10 +213,10 @@ mod tests {
         assert_eq!(seen.get(), 3);
         drop(late);
         assert!(reference.upgrade().is_none());
-        state.set_running(false);
+        state.set_client_running(crate::state::Client::Player, false);
         deliver("next".into(), &picture(4), vec![]);
         show("next", |texture| assert_eq!(texture.width(), 4));
-        state.set_running(true);
+        state.set_client_running(crate::state::Client::Player, true);
     }
 
     #[test]

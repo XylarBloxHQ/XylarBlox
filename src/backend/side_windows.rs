@@ -46,9 +46,7 @@ pub fn can_open(state: &AppState) -> bool {
     state.runtime() == Runtime::Rosemary
         && state.is_running(Client::Player)
         && !state.is_stopping(Client::Player)
-    state.is_running(Client::Player)
         && (launch::has_primary_process() || !state.accounts_playing_beside().is_empty())
-        && !state.stopping()
         && !state.busy()
         && (state.runtime() != Runtime::Rosemary
             || prefix::directory_for(&state.prefix()).is_some())
@@ -160,7 +158,7 @@ fn open_with_own_profile(state: &AppState, account: &str) {
                 );
                 anyhow::ensure!(
                     state.is_running(Client::Player)
-                        && !state.stopping()
+                        && !state.is_stopping(Client::Player)
                         && (launch::has_primary_process()
                             || !state.accounts_playing_beside().is_empty()),
                     tr("Roblox was closed in the meantime, so the other account wasn't opened.")

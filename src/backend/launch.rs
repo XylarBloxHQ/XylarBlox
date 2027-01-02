@@ -387,7 +387,7 @@ pub fn run_yx(state: &AppState, command: Command) -> anyhow::Result<()> {
         state,
         Client::Player,
         command,
-        SessionLog::starting_with("Runtime: yx (experimental)")?,
+        SessionLog::starting_with(Client::Player, "Runtime: yx (experimental)")?,
         Companions {
             yx: true,
             ..Companions::default()
@@ -515,16 +515,6 @@ fn start_process(
     remember_who_shares_the_server();
     state.set_client_graphics_started(client, false);
     state.set_client_running(client, true);
-    RUNNING_ROBLOX.replace(Some(RunningRoblox {
-        process_group: process,
-        gamescope_directory: gamescope_session
-            .as_ref()
-            .map(|session| session.path().to_owned()),
-        rosemary,
-    }));
-    state.set_roblox_graphics_started(false);
-    state.set_running_client(client);
-    state.set_running(true);
     if let Some((mut reader, writer)) = ready_pipe {
         drop(writer);
         let (sender, receiver) = async_channel::bounded(1);
@@ -536,7 +526,7 @@ fn start_process(
         let state = state.clone();
         glib::spawn_future_local(async move {
             if matches!(receiver.recv().await, Ok(true)) && is_still_running(process) {
-                state.set_roblox_graphics_started(true);
+                state.set_client_graphics_started(client, true);
             }
         });
     }
@@ -586,8 +576,9 @@ fn start_process(
         }
         let _ = output_finished.await;
         if !server_is_still_used {
-        if !yx {
-            clean_up(&state, runs_on_rosemary).await;
+            if !yx {
+                clean_up(&state, runs_on_rosemary).await;
+            }
         }
         lock_session(&state, open_session).await;
         let was_asked_to_stop = state.is_stopping(client);
@@ -791,7 +782,7 @@ pub fn stop_roblox(client: Client) {
 }
 
 pub fn has_primary_process() -> bool {
-    RUNNING_ROBLOX.with_borrow(Option::is_some)
+    is_anything_running()
 }
 
 fn stop_inside_gamescope(process_group: i32, directory: PathBuf) {
