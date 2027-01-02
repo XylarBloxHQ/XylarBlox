@@ -1,5 +1,8 @@
 use super::glass::{TahoeAxis, tahoe_color};
-use crate::{state::AppState, theme::Theme};
+#[cfg(not(target_os = "linux"))]
+use crate::state::AppState;
+#[cfg(not(target_os = "linux"))]
+use crate::theme::Theme;
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gdk, glib, graphene, gsk};
@@ -198,6 +201,7 @@ glib::wrapper! {
         @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
 }
 
+#[cfg(not(target_os = "linux"))]
 pub fn wrap(child: &impl IsA<gtk::Widget>, state: &AppState, strength: f64) -> GlassLens {
     let lens: GlassLens = glib::Object::new();
     lens.set_layout_manager(Some(gtk::BinLayout::new()));

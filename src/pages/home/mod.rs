@@ -5,8 +5,6 @@ mod logs_button;
 #[cfg_attr(target_os = "macos", path = "macos_play_button.rs")]
 mod play_button;
 mod playtime_label;
-#[cfg(target_os = "linux")]
-mod runtime_chooser;
 mod status_label;
 
 use crate::state::{AppState, Client};
@@ -15,8 +13,13 @@ use client_page::client_page;
 use gtk::glib;
 
 pub fn home_page(state: &AppState) -> gtk::Widget {
+    #[cfg(target_os = "linux")]
+    state.set_selected_client(Client::Player);
     let clients = adw::ViewStack::builder().vexpand(true).build();
     for client in Client::ALL {
+        if cfg!(target_os = "linux") && client == Client::Studio {
+            continue;
+        }
         clients.add_titled(
             &client_page(state, client),
             Some(client.page_name()),
@@ -37,6 +40,7 @@ pub fn home_page(state: &AppState) -> gtk::Widget {
         }
     ));
 
+    #[cfg(not(target_os = "linux"))]
     let switcher = adw::InlineViewSwitcher::builder()
         .stack(&clients)
         .halign(gtk::Align::Center)
@@ -46,10 +50,13 @@ pub fn home_page(state: &AppState) -> gtk::Widget {
         .orientation(gtk::Orientation::Vertical)
         .css_classes(["launcher-home"])
         .build();
-    let lens = crate::components::glass_lens::wrap(&switcher, state, 10.0);
-    lens.set_margin_top(16);
-    lens.set_halign(gtk::Align::Center);
-    content.append(&lens);
+    #[cfg(not(target_os = "linux"))]
+    {
+        let lens = crate::components::glass_lens::wrap(&switcher, state, 10.0);
+        lens.set_margin_top(16);
+        lens.set_halign(gtk::Align::Center);
+        content.append(&lens);
+    }
     content.append(&clients);
 
     content.upcast()

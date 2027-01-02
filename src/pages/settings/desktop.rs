@@ -102,11 +102,14 @@ pub fn settings_page(state: &AppState) -> crate::shell::Settings {
         roblox_settings_section,
     );
     #[cfg(target_os = "linux")]
-    sections.add("mods", tr("Mods"), "xb-puzzle-symbolic", mods_section);
+    sections.add_for_rosemary("mods", tr("Mods"), "xb-puzzle-symbolic", mods_section);
     #[cfg(not(target_os = "linux"))]
     sections.add_for_rosemary("mods", tr("Mods"), "xb-puzzle-symbolic", mods_section);
     #[cfg(target_os = "linux")]
     sections.add_for_rosemary("vr", "VR", "xb-gamepad-2-symbolic", vr_section);
+    #[cfg(target_os = "linux")]
+    sections.add_for_rosemary("studio", "Studio", "xb-wrench-symbolic", studio_section);
+    #[cfg(not(target_os = "linux"))]
     sections.add("studio", "Studio", "xb-wrench-symbolic", studio_section);
     if !is_running_in_flatpak() {
         sections.add(

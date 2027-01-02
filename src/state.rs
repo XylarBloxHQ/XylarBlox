@@ -469,6 +469,14 @@ impl AppState {
             save_repaired_settings,
         } = read_saved_settings();
         use_language(&settings.language);
+        #[cfg(target_os = "linux")]
+        let migrated_runtime = settings.runtime != Runtime::Yx;
+        #[cfg(not(target_os = "linux"))]
+        let migrated_runtime = false;
+        #[cfg(target_os = "linux")]
+        {
+            settings.runtime = Runtime::Yx;
+        }
         settings.vr_render_scale = settings
             .vr_render_scale
             .clamp(*VR_RENDER_SCALE_RANGE.start(), *VR_RENDER_SCALE_RANGE.end());
@@ -496,7 +504,7 @@ impl AppState {
         state.follow_properties(&["available-runners"], Self::offer_runners_to_studio);
         state.follow_properties(&PROPERTIES_THAT_DECIDE_CAN_PLAY, Self::update_can_play);
 
-        if state.first_launch() || save_repaired_settings {
+        if state.first_launch() || save_repaired_settings || migrated_runtime {
             state.schedule_save();
         }
 
@@ -722,7 +730,9 @@ impl AppState {
             self.notify_can_play();
         }
 
-        let can_open_studio = self.studio_installed() && runner_is_ready;
+        let can_open_studio = self.studio_installed()
+            && runner_is_ready
+            && !(cfg!(target_os = "linux") && self.runtime() == Runtime::Yx);
         let could_open_studio = self.imp().can_open_studio.replace(can_open_studio);
         if could_open_studio != can_open_studio {
             self.notify_can_open_studio();
@@ -994,6 +1004,21 @@ fn write_saved_settings(settings: &SavedSettings) -> Result<(), Box<dyn Error>> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn yx_does_not_offer_studio_through_rosemary() {
+        let state: AppState = glib::Object::new();
+        state.set_studio_installed(true);
+        state.set_rosemary_installed(true);
+        state.set_runtime(Runtime::Yx);
+        state.update_can_play();
+        assert!(!state.can_open_studio());
+
+        state.set_runtime(Runtime::Rosemary);
+        state.update_can_play();
+        assert!(state.can_open_studio());
+    }
 
     #[test]
     fn dropping_old_log_lines_keeps_only_whole_recent_ones() {

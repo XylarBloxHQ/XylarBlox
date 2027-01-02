@@ -115,6 +115,7 @@ mod tests {
             (Client::Studio, Client::Player),
         ] {
             let state: AppState = glib::Object::new();
+            state.set_runtime(crate::state::Runtime::Rosemary);
             state.set_client_running(running, true);
             state.set_client_graphics_started(running, true);
             assert!(state.running());

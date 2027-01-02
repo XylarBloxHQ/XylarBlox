@@ -575,10 +575,8 @@ fn start_process(
             game_mode::stop();
         }
         let _ = output_finished.await;
-        if !server_is_still_used {
-            if !yx {
-                clean_up(&state, runs_on_rosemary).await;
-            }
+        if !server_is_still_used && !yx {
+            clean_up(&state, runs_on_rosemary).await;
         }
         lock_session(&state, open_session).await;
         let was_asked_to_stop = state.is_stopping(client);

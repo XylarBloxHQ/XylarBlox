@@ -110,10 +110,10 @@ pub fn scenery_backdrop(state: &AppState) -> gtk::Picture {
         move |state: &AppState| {
             let scenery = state.theme().scenery();
             let changed = shown.replace(scenery) != scenery;
-            if changed || !backdrop.is_mapped() {
-                if let Some(task) = task.borrow_mut().take() {
-                    task.abort();
-                }
+            if (changed || !backdrop.is_mapped())
+                && let Some(task) = task.borrow_mut().take()
+            {
+                task.abort();
             }
             if changed {
                 seconds.set(SECONDS_BEFORE_FIRST_FRAME);

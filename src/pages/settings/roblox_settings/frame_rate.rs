@@ -324,6 +324,7 @@ mod tests {
     fn rosemary_accepts_custom_fps_before_the_first_game_without_expert_options() {
         let state: AppState = glib::Object::new();
         assert!(!state.advanced_settings_visible());
+        state.set_runtime(crate::state::Runtime::Rosemary);
         assert!(is_rosemary(&state));
         assert_eq!(current_frame_rate(&state), Some(-1));
         assert_eq!(

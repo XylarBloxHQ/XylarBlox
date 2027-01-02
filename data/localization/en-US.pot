@@ -434,6 +434,10 @@ msgid "yx runtime is up to date."
 msgstr ""
 
 #: src/backend.rs
+msgid "Roblox Studio is not available with yx in XylarBlox yet."
+msgstr ""
+
+#: src/backend.rs
 msgid "Preparing the prefix"
 msgstr ""
 
@@ -918,14 +922,6 @@ msgstr ""
 
 #: src/pages/home/playtime_label.rs
 msgid "{time} in game"
-msgstr ""
-
-#: src/pages/home/runtime_chooser.rs
-msgid "What runs Roblox"
-msgstr ""
-
-#: src/pages/home/runtime_chooser.rs
-msgid "Studio always runs with Rosemary"
 msgstr ""
 
 #: src/pages/roblox_menu/activity.rs

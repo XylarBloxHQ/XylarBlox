@@ -203,7 +203,6 @@ pub fn initialize(state: &AppState) {
     });
     video_themes::follow(state);
     updater::initialize(state);
-    xylarblox_rosemary::look_for_update(state);
     fast_flag_allowlist::initialize();
     fast_flags::initialize(state);
     server_history::initialize(state);
@@ -307,6 +306,12 @@ fn update_darwin_base_before_launch(
 
 pub fn install(state: &AppState, client: Client) {
     if state.busy() {
+        return;
+    }
+    if cfg!(target_os = "linux") && state.runtime() == Runtime::Yx && client == Client::Studio {
+        state.report_error(tr(
+            "Roblox Studio is not available with yx in XylarBlox yet.",
+        ));
         return;
     }
     if state.runtime() == Runtime::Yx && client == Client::Player {
@@ -724,6 +729,12 @@ fn start_playing(state: &AppState, destination: Destination) {
 
 pub fn open_studio(state: &AppState, target: StudioTarget) {
     if state.busy() || state.is_running(Client::Studio) {
+        return;
+    }
+    if cfg!(target_os = "linux") && state.runtime() == Runtime::Yx {
+        state.report_error(tr(
+            "Roblox Studio is not available with yx in XylarBlox yet.",
+        ));
         return;
     }
     let Some(runner) = studio_runner(state) else {

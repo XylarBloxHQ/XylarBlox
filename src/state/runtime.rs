@@ -14,18 +14,27 @@ impl ProfileUsernames {
     }
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, glib::Enum, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, glib::Enum, Serialize, Deserialize)]
 #[enum_type(name = "XylarBloxRuntime")]
 #[serde(rename_all = "snake_case")]
 pub enum Runtime {
-    #[default]
     Rosemary,
     Android,
     Yx,
 }
 
+impl Default for Runtime {
+    fn default() -> Self {
+        if cfg!(target_os = "linux") {
+            Self::Yx
+        } else {
+            Self::Rosemary
+        }
+    }
+}
+
 impl Choice for Runtime {
-    const ALL: &'static [Self] = &[Self::Rosemary, Self::Android, Self::Yx];
+    const ALL: &'static [Self] = &[Self::Yx];
 
     fn label(self) -> &'static str {
         match self {
@@ -47,6 +56,14 @@ mod tests {
             Some(Runtime::Yx)
         );
         assert_eq!(serde_json::to_string(&Runtime::Yx).unwrap(), "\"yx\"");
-        assert_eq!(Runtime::default(), Runtime::Rosemary);
+        assert_eq!(Runtime::ALL, &[Runtime::Yx]);
+        assert_eq!(
+            Runtime::default(),
+            if cfg!(target_os = "linux") {
+                Runtime::Yx
+            } else {
+                Runtime::Rosemary
+            }
+        );
     }
 }

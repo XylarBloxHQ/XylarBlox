@@ -192,6 +192,7 @@ mod tests {
         let root =
             std::env::temp_dir().join(format!("xylar-pending-fps-{}", glib::uuid_string_random()));
         let state: AppState = glib::Object::new();
+        state.set_runtime(Runtime::Rosemary);
         let select = |name: &str| {
             let variables = [
                 ("ROSEMARY_PREFIX", root.join(name).display().to_string()),
