@@ -85,7 +85,6 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md), the [AI usage policy](AI_USAGE_POLICY.m
 ## Credits
 
 - [Quadra](https://github.com/QuadraHQ/Quadra), the MIT-licensed launcher XylarBlox is based on
-- [Rosemary](https://github.com/microlift/rosemary), which runs macOS apps on Linux
 - [hypr-motionblur](https://github.com/s1mpl3d/hypr-motionblur) by [s1mpl3d](https://github.com/s1mpl3d), based on Hypr-DarkWindow by micha4w. XylarBlox adapts its optical flow and directional blur shaders for Gamescope under the [original MIT license](gamescope/LICENSE-hypr-motionblur)
 - [GTK](https://gtk.org) and [libadwaita](https://gnome.pages.gitlab.gnome.org/libadwaita/)
 
